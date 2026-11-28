@@ -559,7 +559,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-11-28c';
+const APP_VERSION = '2026-11-28e';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -744,6 +744,13 @@ function showGate() {
   document.getElementById('gateWrap').hidden = false;
   drawGate();
 }
+// (Tom 2026-11-28) The "League admin" link is hidden until Sept 1, 2027. Until then an admin
+// can still reach the admin-PIN sign-in by adding ?admin to the address (or &admin after ?env=test).
+function showLeagueAdminLink() {
+  if (/[?&]admin\b/.test(location.search)) return true;
+  const n = new Date(), k = n.getFullYear() * 10000 + (n.getMonth() + 1) * 100 + n.getDate();
+  return k >= 20270901;
+}
 function drawGate() {
   if (gate.step === 'email' && !gate.email) { try { gate.email = localStorage.getItem('legends_last_email') || ''; } catch (e) {} }
   const el = document.getElementById('gate');
@@ -756,8 +763,7 @@ function drawGate() {
       <input id="gEmail" name="username" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="you@example.com" value="${escapeHtml(gate.email)}">
       <button type="submit" class="primary" id="gNext">Continue</button>
       <div class="gate-alt">
-        <a class="link" href="live.html${escapeHtml(location.search)}" style="font-size:0.85rem; color:var(--green);">Just viewing the tournament scoreboard</a>
-        <button type="button" class="link" id="gAdmin">League admin</button>
+        ${showLeagueAdminLink() ? '<button type="button" class="link" id="gAdmin">League admin</button>' : ''}
       </div>`;
   } else if (gate.step === 'pin') {
     body = `
