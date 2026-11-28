@@ -96,7 +96,9 @@
   .chip-remove:hover { color:#a6432e; }
   .ts-empty { color:#8b8a7c; font-style:italic; }
   .ts-note-edit { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:10px; } .ts-note-edit input { flex:1; min-width:160px; }
-  .ts-cal-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:start; margin-top:10px; }
+  .ts-cal-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:stretch; margin-top:10px; }
+  /* (Tom 2026-11-28) every box in a row ends at the same height: shorter ones get white space at the bottom */
+  .ts-cal-cell > .ts-card { height:100%; box-sizing:border-box; }
   .ts-cal-header { font-weight:700; color:#fff; text-align:center; padding:8px 4px; background:var(--green-dark); border-radius:8px; }
   .ts-cal-cell { min-width:0; } .ts-cal-cell .ts-card { margin-bottom:0; overflow-wrap:anywhere; } .ts-cal-cell .ts-players { padding-left:15px; } .ts-cal-blank { visibility:hidden; }
   .ts-cal-cell .ts-card-row { flex-wrap:wrap; gap:10px; padding:11px 12px; }
@@ -559,7 +561,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-11-28e';
+const APP_VERSION = '2026-11-28g';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -3105,15 +3107,16 @@ function renderNewsAdmin(el) {
     </div>
     <div class="card">
       <h2>News posts</h2>
-      ${newsEdit.length ? `<div class="tbl-wrap"><table class="ad" style="min-width:720px;"><thead><tr><th>Headline</th><th>Story</th><th>Show until</th><th>Hide</th><th></th></tr></thead><tbody>
+      ${newsEdit.length ? `<div class="tbl-wrap"><table class="ad" style="min-width:720px;"><thead><tr><th title="Order on the Snapshot">Order</th><th>Headline</th><th>Story</th><th>Show until</th><th>Hide</th><th></th></tr></thead><tbody>
         ${newsEdit.map((n, i) => `<tr>
+          <td style="white-space:nowrap;"><button class="link" data-nmv="${i}|-1" title="Move up" aria-label="Move up" ${i ? '' : 'disabled'}>▲</button> <button class="link" data-nmv="${i}|1" title="Move down" aria-label="Move down" ${i < newsEdit.length - 1 ? '' : 'disabled'}>▼</button></td>
           <td><input type="text" data-ne="${i}" data-f="Title" value="${escapeHtml(n.Title)}"><div class="hint">${escapeHtml(dateShort(String(n.PostedAt).slice(0, 10)))} · ${escapeHtml(n.PostedBy || '')}${n.PhotoID ? ' · 📷' : ''}</div></td>
           <td><textarea data-ne="${i}" data-f="Body" rows="2">${escapeHtml(n.Body || '')}</textarea></td>
           <td><input type="date" data-ne="${i}" data-f="ShowUntil" value="${escapeHtml(n.ShowUntil || '')}"></td>
           <td style="text-align:center;"><input type="checkbox" data-ne="${i}" data-f="Hidden" ${String(n.Hidden).toUpperCase() === 'TRUE' ? 'checked' : ''}></td>
           <td><button class="link danger" data-nrm="${i}">Remove</button></td></tr>`).join('')}
       </tbody></table></div>
-      <p class="hint">Removing a post keeps its photo in Related Files.</p>
+      <p class="hint">Use ▲ ▼ to set the order they show in on My SUN Snapshot (top first), then Save. A new post goes at the top. Removing a post keeps its photo in Related Files.</p>
       <div class="row" style="margin-top:10px;"><button class="primary" id="neSave">Save</button>${dirtyNote}</div>` : '<p class="hint">No news posted yet.</p>'}
       <div id="neStatus" class="status"></div>
     </div>`;
@@ -3130,13 +3133,19 @@ function renderNewsAdmin(el) {
       if (!res.success) { if (!handleAdminRejected(res.error)) showStatus('nwStatus', false, cleanError(res.error)); btn.disabled = false; return; }
       newsEdit = null; filesEdit = null;
       adoptBoard(res.data);
-      showStatus('nwStatus', true, 'Posted — it\'s at the top of the My SUN Snapshot page.');
+      showStatus('nwStatus', true, 'Posted — it\'s at the top of the news on the My SUN Snapshot page.');
     } catch (e) { showStatus('nwStatus', false, e.message || 'Could not reach the server — try again.'); btn.disabled = false; }
   };
   el.querySelectorAll('[data-ne]').forEach((i) => i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', () => {
     newsEdit[Number(i.dataset.ne)][i.dataset.f] = i.type === 'checkbox' ? (i.checked ? 'TRUE' : '') : i.value; markDirty();
   }));
   el.querySelectorAll('[data-nrm]').forEach((b) => b.onclick = () => { newsEdit.splice(Number(b.dataset.nrm), 1); markDirty(); renderNewsAdmin(el); });
+  // (Tom 2026-11-28) up/down: swap with the neighbour; saved in this order
+  el.querySelectorAll('[data-nmv]').forEach((b) => b.onclick = () => {
+    const [i, d] = b.dataset.nmv.split('|').map(Number), j = i + d;
+    if (j < 0 || j >= newsEdit.length) return;
+    [newsEdit[i], newsEdit[j]] = [newsEdit[j], newsEdit[i]]; markDirty(); renderNewsAdmin(el);
+  });
   const save = document.getElementById('neSave');
   if (save) save.onclick = async () => {
     showStatus('neStatus', true, 'Saving…');
