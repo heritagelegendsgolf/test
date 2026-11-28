@@ -561,7 +561,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-11-28g';
+const APP_VERSION = '2026-11-28h';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -2924,14 +2924,27 @@ async function openFile(id, download) {
     if (!res.success) { if (win) win.close(); if (!handleSignedOut(res.error)) showStatus('filesStatus', false, cleanError(res.error)); return; }
     const bin = atob(res.data.data), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([bytes], { type: res.data.mimeType || 'application/octet-stream' }));
-    const viewable = /pdf|image|text\/plain/.test(res.data.mimeType || '');
-    if (win && viewable) { win.location.href = url; }
+    // (Tom 2026-11-28) videos play in the new tab instead of downloading; a video saved as
+    // octet-stream is recognised by its file name
+    const fname = res.data.fileName || f.FileName || '';
+    let mime = res.data.mimeType || 'application/octet-stream';
+    if (!/^video\//.test(mime) && /\.(mp4|m4v|mov|webm)$/i.test(fname)) mime = /\.webm$/i.test(fname) ? 'video/webm' : /\.mov$/i.test(fname) ? 'video/quicktime' : 'video/mp4';
+    const isVideo = /^video\//.test(mime);
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const viewable = isVideo || /pdf|image|text\/plain/.test(mime);
+    if (win && isVideo) {
+      win.document.open();
+      win.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(f.Title)}</title>
+        <style>body{margin:0;padding:16px;background:#111;color:#eee;font-family:sans-serif;text-align:center;} h1{font-size:1.1rem;font-weight:600;margin:0 0 12px;} video{max-width:100%;max-height:85vh;background:#000;border-radius:8px;}</style></head>
+        <body><h1>${escapeHtml(f.Title)}</h1><video src="${url}" controls playsinline autoplay></video></body></html>`);
+      win.document.close();
+    } else if (win && viewable) { win.location.href = url; }
     else {
       if (win) win.close();
-      const a = document.createElement('a'); a.href = url; a.download = res.data.fileName || f.FileName; document.body.appendChild(a); a.click(); a.remove();
+      const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
     }
-    setTimeout(() => URL.revokeObjectURL(url), 120000);
+    // a playing video keeps its link (revoking it would stop seeking and replay); everything else is let go after 2 minutes
+    if (!(win && isVideo)) setTimeout(() => URL.revokeObjectURL(url), 120000);
     showStatus('filesStatus', true, viewable && !download ? `Opened ${f.Title} in a new tab.` : `Downloaded ${f.FileName}.`);
   } catch (e) { if (win) win.close(); showStatus('filesStatus', false, 'Could not reach the server — try again.'); }
 }
