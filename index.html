@@ -561,7 +561,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-11-29a';
+const APP_VERSION = '2026-11-29b';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -6502,7 +6502,7 @@ const EM_SIMPLE = [
   ['SwapEmailOn', 'swap', 'Tee Time Duty swap emails', 'A member who is asked to swap duty dates gets an email, and the member who asked gets one when it is accepted, declined or cancelled. When Off, the request still shows on the other member\'s My SUN Snapshot and Tee Time Duty tab for them to accept or decline.'],
   ['PinResetEmailOn', 'pinreset', '"Forgot your PIN?" reset code', 'A member who forgot their PIN clicks <b>Forgot your PIN?</b> on the sign-in page and gets a 6-digit code at the email address on file. The code works for 15 minutes; they enter it and choose a new PIN, with no admin needed. When Off, the sign-in page tells them to ask an admin to reset it. At most one code a minute per member, and each one is logged on Admin › Info › Activity.'],
   ['DutyAwayEmailOn', 'dutyaway', 'Away weeks reminder (Tee Time Duty)', 'Members who do tee time duty and haven\'t yet saved their away weeks for next quarter get an email asking them to: on the day the box opens (6 weeks before the quarter), then once a week, and 2 days before it is due (for Q1 2027, Mon, Dec 14). It stops for each member once they click Save. Whether On or Off, they also see a reminder on My SUN Snapshot.', 'Sent at 9 AM on those days, from the Legends email'],
-  ['ListChangeEmailOn', 'listchange', 'Email list change note to the admin', 'When a member changes which Legends email list they are on (Fun, Nassau or Both) under My info, the Legends admin email gets a note so the Google Groups can be updated by hand. The choice is always saved in the Members list either way.'],
+  ['ListChangeEmailOn', 'listchange', 'Email list change note to the admin', 'When a member changes which Legends email list they are on (Fun, Nassau or Both), or changes their email address, under My info (or an admin changes it on Members), the Legends admin email gets a note so the Google Groups can be updated by hand. The change is always saved in the Members list either way.'],
 ];
 function emSimpleHtml() {
   const st = board.settings;
