@@ -561,7 +561,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-11-29b';
+const APP_VERSION = '2026-11-29c';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -1557,7 +1557,7 @@ function mySummaryHtml(items) {
         const tm = tournMine(tF), tst = tournState(tF), tl = tournSignups(tF);
         if (found) { mine.push(row(d.DateKey, found.l1, found.l2, toggleHtml(d, state, true))); return; }
         if (tm) { mine.push(row(d.DateKey, `${TOURN_ICON} ${escapeHtml(tournShort(tF))} · ${escapeHtml(tournTimes(tF))}`, `${tm.standby ? `<b class="standby-txt">#${tm.n} on standby</b>` : '<b>Signed up</b>'}${detailText(tm.s) ? ` · ${escapeHtml(detailText(tm.s))}` : ''}`, toggleHtml(d, state, true))); return; }
-        if (state !== 'open' && tst !== 'open') {
+        if (state !== 'open' && tst !== 'open' && !(state === 'closed' && tst === 'closed')) {
           if (state === 'notyet') soon.push(`${escapeHtml(dateShort(d.DateKey))} <span class="hint">(opens ${escapeHtml(whenLabel(d.opensAt - clockSkew).replace(/^[A-Za-z]+, /, ''))})</span>`);
           return;
         }
@@ -1566,7 +1566,7 @@ function mySummaryHtml(items) {
         const funTxt = tst === 'open' ? room(tl.length, tF.slots, tF.standbySlots) : tst === 'closed' ? 'closed' : `opens ${escapeHtml(dateShort(tF.opens))}`;
         const nasTxt = state === 'open' ? room(nN, d.nassauSlots, d.standbySlots) : state === 'closed' ? 'closed' : 'not open yet';
         const cT = tst === 'open' ? whenLabel(tF.closesAt - clockSkew) : '', cN = state === 'open' ? whenLabel(d.closesAt - clockSkew) : '';
-        const closes = cT && cN && cT !== cN ? `Fun $5 closes ${escapeHtml(cT)} · Nassau closes ${escapeHtml(cN)}` : `closes ${escapeHtml(cT || cN)}`;
+        const closes = cT && cN && cT !== cN ? `Fun $5 closes ${escapeHtml(cT)} · Nassau closes ${escapeHtml(cN)}` : cT || cN ? `closes ${escapeHtml(cT || cN)}` : 'Sign-ups closed';
         canJoin.push(row(d.DateKey, `${TOURN_ICON} Fun $5: ${funTxt} · Nassau: ${nasTxt}`, closes, toggleHtml(d, state, true)));
         return;
       }
@@ -1576,6 +1576,10 @@ function mySummaryHtml(items) {
         const f = groupList(d.DateKey, 'fun').length, n = groupList(d.DateKey, 'nassau').length;
         const room = (c, slots) => (c < slots ? `${slots - c} open` : c < slots + d.standbySlots ? 'standby only' : 'full');
         canJoin.push(row(d.DateKey, [tf ? '' : `Fun: ${room(f, d.funSlots)}`, tn ? '' : `Nassau: ${room(n, d.nassauSlots)}`].filter(Boolean).join(' · '), `closes ${escapeHtml(whenLabel(d.closesAt - clockSkew))}`, toggleHtml(d, state, true)));
+      } else if (state === 'closed') {
+        // (Tom 2026-11-29) A closed date I'm not on (e.g. after removing myself late) still gets its box, not white space.
+        const f = groupList(d.DateKey, 'fun').length, n = groupList(d.DateKey, 'nassau').length;
+        canJoin.push(row(d.DateKey, [tf ? '' : `Fun: ${f} signed up`, tn ? '' : `Nassau: ${n} signed up`].filter(Boolean).join(' · '), 'Sign-ups closed', toggleHtml(d, state, true)));
       } else if (state === 'notyet') {
         soon.push(`${escapeHtml(dateShort(d.DateKey))} <span class="hint">(opens ${escapeHtml(whenLabel(d.opensAt - clockSkew).replace(/^[A-Za-z]+, /, ''))})</span>`);
       }
