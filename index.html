@@ -449,7 +449,7 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
     <section id="tab-duty" class="tab-panel" hidden>
       <div class="card">
         <div class="ts-section-title-row" style="margin-top:0;"><h2 style="margin:0;">Tee Time Duty</h2><button class="ts-print-btn no-print" id="dutyPrint" onclick="window.print()">🖨️ Print</button></div>
-        <p class="hint">Who goes to the pro shop in person and who phones in, on each duty day. Each duty day requests tee times for two weeks later.</p>
+        <p class="hint">Who goes to the pro shop on each duty day (from January 1, 2027, three people in person every Monday, Wednesday and Friday, and no phone-in). Each duty day requests tee times for two weeks later.</p>
         <div id="dutyInstr"></div>
         <div id="dutyAway"></div>
         <div id="dutySwap"></div>
@@ -553,15 +553,48 @@ function toggleBigText() {
 try { applyBigText(localStorage.getItem('legends_big_text') === '1'); } catch (e) {}
 // ====================== CONFIG ======================
 // Same backend as the tournament pages (live.html / tournament-admin.html).
-const CONFIG = {
-  test: { backendUrl: 'https://script.google.com/macros/s/AKfycbzTyDa25NoGyjcB7-3SIr8jnNCgBmzerlqZuNX5jWRZwLcoySdJxKsFURZFjJSjMzQq/exec', key: '&wW3d@j>3£56' },
-  live: { backendUrl: 'https://script.google.com/macros/s/AKfycbwoTlfNNHC9D-ulRs-Z77inQ3ItiBLDpYi2HE6RSBMsiqp6FwYevxQyqne1FXoi91-R-g/exec', key: '&wW3d@j>3£56' },
+// Every copy of SUN uses these same page files. Each page finds its own
+// backend from its web address, so nobody edits this block when copying the
+// pages to another site (for example Tommy Gurganus's standby SUN).
+//   BACKENDS: one set of Apps Script web apps (TEST + LIVE) per copy of SUN.
+//   SITES:    which web address (host name) uses which set. An address that
+//             is not listed uses 'heritage', the original SUN backends.
+// TEST vs LIVE is picked as before: ?env=test or ?env=live in the address
+// wins, otherwise "test" anywhere in the address means TEST.
+const BACKENDS = {
+  heritage: {   // Original SUN (theheritagelegends Google account)
+    test: { backendUrl: 'https://script.google.com/macros/s/AKfycbzTyDa25NoGyjcB7-3SIr8jnNCgBmzerlqZuNX5jWRZwLcoySdJxKsFURZFjJSjMzQq/exec', key: '&wW3d@j>3£56' },
+    live: { backendUrl: 'https://script.google.com/macros/s/AKfycbwoTlfNNHC9D-ulRs-Z77inQ3ItiBLDpYi2HE6RSBMsiqp6FwYevxQyqne1FXoi91-R-g/exec', key: '&wW3d@j>3£56' },
+  },
+  // ===== STANDBY SUN (Tommy Gurganus's own accounts) =====
+  // Paste his two web app URLs (Deploy > Manage deployments > Web app URL)
+  // in place of PASTE_..., keeping the quotes. Keep the key unless his
+  // Script Properties use a different SECRET_KEY. Until a URL is pasted, his
+  // site falls back to the original backend above for that environment.
+  standby: {
+    test: { backendUrl: 'PASTE_STANDBY_TEST_URL', key: '&wW3d@j>3£56' },
+    live: { backendUrl: 'PASTE_STANDBY_LIVE_URL', key: '&wW3d@j>3£56' },
+  },
 };
+const SITES = [
+  { host: 'heritagelegendsgolf.github.io', backends: 'heritage' },
+  // ===== STANDBY SUN site: replace paste_standby_github_name with his GitHub
+  // account or organization name, e.g. 'tommyg.github.io' (lower case). =====
+  { host: 'paste_standby_github_name.github.io', backends: 'standby' },
+];
+const SITE = SITES.find((s) => s.host === String(location.hostname || '').toLowerCase()) || { backends: 'heritage' };
+const CONFIG = {};
+['test', 'live'].forEach((e) => {
+  const c = (BACKENDS[SITE.backends] || {})[e];
+  CONFIG[e] = (c && c.backendUrl && !c.backendUrl.startsWith('PASTE_')) ? c : BACKENDS.heritage[e];
+});
+// ' STANDBY' in the footer when this page is talking to a standby backend.
+function backendTag() { return CFG !== BACKENDS.heritage[ENV] ? ' ' + String(SITE.backends).toUpperCase() : ''; }
 const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-11-30a';
+const APP_VERSION = '2026-12-01c';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -703,7 +736,11 @@ function dutyDayClosedNote(info) {
 }
 function dutyNotesHtml(key, info) {
   const m = dutyMovedNote(key, info), c = dutyDayClosedNote(info);
-  return (m ? `<div class="hint" style="color:var(--green-dark);font-weight:600;">${escapeHtml(m)}</div>` : '') + (c ? `<div class="hint" style="color:var(--error)">${escapeHtml(c)}</div>` : '');
+  // (Tom 2026-12-01) The round booked is a Five Dollar Tournament day: 10 Legends tee times, the 10th booked by the committee.
+  const tgt = (info && info.target) || defaultTarget(key);
+  const five = typeof tournList === 'function' && tournList().some((t) => t.Kind === 'five' && t.DateKey === tgt && String(t.Active).toUpperCase() !== 'FALSE');
+  return (m ? `<div class="hint" style="color:var(--green-dark);font-weight:600;">${escapeHtml(m)}</div>` : '') + (c ? `<div class="hint" style="color:var(--error)">${escapeHtml(c)}</div>` : '') +
+    (five ? `<div class="hint">Five Dollar Tournament on ${escapeHtml(dateShort(tgt))}: request the usual 9 tee times; a steering committee member books the 10th.</div>` : '');
 }
 // What the server did with duty on closed days after a save (laMoveDutyForClosures_).
 function dutyMovesText(dm) {
@@ -1520,8 +1557,7 @@ function detailText(s) {
   if (s.Group === 'nassau') return s.Tee || '';
   if (String(s.Group).indexOf('tourn:') === 0) return [s.Tee, s.Riding === 'TRUE' ? 'Riding' : ''].filter(Boolean).join(' ');
   if (s.Group !== 'fun') return '';
-  const holes = s.Holes === 'F9' ? 'Front 9' : s.Holes === 'B9' ? 'Back 9' : '18';
-  return [s.Tee, holes, s.Riding === 'TRUE' ? 'Riding' : ''].filter(Boolean).join(' ');
+  return [s.Tee, FUN_HOLES[s.Holes] || '18', s.Riding === 'TRUE' ? 'Riding' : ''].filter(Boolean).join(' ');
 }
 function dayState(d) {
   const now = serverNow();
@@ -1702,7 +1738,10 @@ let schedAllOpen = true;         // dates start expanded; Expand All / Collapse 
 try { schedAllOpen = localStorage.getItem('legends_sched_open') !== 'collapsed'; } catch (e) {}
 function schedIsOpen(k) { return k in schedExpanded ? !!schedExpanded[k] : schedAllOpen; }
 const TEE_LIST = () => String(board.settings.TeeOptions || '').split(',').map((t) => t.trim()).filter(Boolean);
-const HOLES_PILLS = [['18', '18'], ['F9', 'Front 9'], ['B9', 'Back 9']];
+// (Tom 2026-12-01) "1st nine"/"2nd nine" instead of Front 9/Back 9 (the Legends often start on the
+// 10th), plus "Either nine": 9 holes, 1st or 2nd nine OK, and the pairings pick the nine.
+const HOLES_PILLS = [['18', '18'], ['F9', '1st nine'], ['B9', '2nd nine'], ['9E', 'Either nine']];
+const FUN_HOLES = { F9: '1st nine', B9: '2nd nine', '9E': '9 holes, either nine' };
 
 // Normally one round a day, but someone on standby in one group may also play in the
 // other. mySignupOn gives the row the toggle is about (the playing one when there are
@@ -2018,7 +2057,7 @@ function renderEvents() {
 // Rounds of golf members sign up for like regular play: shown under Sign-ups and My SUN Snapshot
 // (My Sign-ups), and on the Tournaments tab. Set up on Admin › Setup › Tournaments.
 // Sign-ups use group "tourn:<TournID>"; board.tournaments comes from laTournBoard_.
-const TOURN_KINDS = { ten: { title: 'Ten Dollar Tournament', tee: 9, who: 'all' }, five: { title: 'Five Dollar Tournament', tee: 4, who: 'fun' }, annual: { title: 'Annual Tournament', tee: 9, who: 'all' } };
+const TOURN_KINDS = { ten: { title: 'Ten Dollar Tournament', tee: 9, who: 'all' }, five: { title: 'Five Dollar Tournament', tee: 5, who: 'fun' }, annual: { title: 'Annual Tournament', tee: 9, who: 'all' } };
 const TOURN_ABOUT = {
   ten: 'Uses all 9 Legends tee times, and Fun Group and Nassau Group players play together. Each one has its own format (for example Captain\'s Choice or the 1-2-3 Game), shown with its date. You choose Gold or Red tees when you sign up. Prizes for first, second and third place go by 18-hole net scores. Teams are made with an A, B, C and D player each (ranked by Handicap Index), so the teams come out about even. Usually the last Wednesday of each month, April through August. Sign-ups open two weeks before.',
   five: 'Usually the second Wednesday of each month, May through September, on 4 tee times in place of the Fun Group (the Nassau group plays as usual). Any member can sign up, but it\'s one round a day: someone signed up for Nassau that day can\'t also play the Five Dollar Tournament. Teams are made with an A, B, C and D player each (ranked by Handicap Index), so the teams come out about even. Sign-ups open two weeks before.',
@@ -2388,7 +2427,7 @@ function joinFormHtml(d, group) {
   const funFields = isFun ? `
       <div class="row"><label>Tees</label><select id="jfTee">${tee ? '' : '<option value="" selected>Choose tees…</option>'}${tees.map((t) => `<option ${t === tee ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select>
         <label style="margin-left:8px;">Holes</label>
-        <span class="seg" id="jfHoles">${[['18', '18'], ['F9', 'Front 9'], ['B9', 'Back 9']].map(([v, l]) => `<button type="button" data-h="${v}" class="${v === holes ? 'on' : ''}">${l}</button>`).join('')}</span></div>
+        <span class="seg" id="jfHoles">${HOLES_PILLS.map(([v, l]) => `<button type="button" data-h="${v}" class="${v === holes ? 'on' : ''}" ${v === '9E' ? 'title="9 holes, 1st nine or 2nd nine OK: the pairings put you on whichever nine fills a group best"' : ''}>${l}</button>`).join('')}</span></div>
       <div class="row"><label>Walking or riding</label><select id="jfRide" style="width:auto;">${ride ? '' : '<option value="" selected>Choose…</option>'}<option value="walking" ${ride === 'walking' ? 'selected' : ''}>Walking</option><option value="riding" ${ride === 'riding' ? 'selected' : ''}>Riding</option></select></div>` :
     `<div class="row"><label>Tees</label><select id="jfTee">${tees.map((t) => `<option ${t === tee ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select></div>`;
   return `
@@ -2628,14 +2667,16 @@ function dutyInstrHtml() {
   // {latest} is 90 minutes before the first tee time, {arrive} 2 hours: 30 minutes apart.
   const fill = (t) => String(t || '').replace(/by \{latest\} \(preferably \{arrive\}\)/g, 'at the time shown for your day below (30 minutes later at the latest)')
     .replace(/\{arrive\}/g, 'the time shown for your day below').replace(/\{latest\}/g, '30 minutes after the time shown for your day below').replace(/\{call\}/g, 'the time shown for your day below');
-  const ip = fill(st.DutyInPersonText), ph = fill(st.DutyPhoneText);
+  // (Tom 2026-12-01) the phone-in wording only while phone-in duty is still ahead (none from Jan 1, 2027)
+  const phoneLeft = (board.duty || []).some((d) => d.Role === 'phone' && d.DateKey >= board.today);
+  const ip = fill(st.DutyInPersonText), ph = phoneLeft ? fill(st.DutyPhoneText) : '';
   if (!ip && !ph) return '';
   return `<div class="duty-instr">${ip ? `<div><b>In person:</b> ${escapeHtml(ip)}</div>` : ''}${ph ? `<div><b>Phone in:</b> ${escapeHtml(ph)}</div>` : ''}</div>`;
 }
 function renderDuty() {
   const di = document.getElementById('dutyInstr'); if (di) di.innerHTML = dutyInstrHtml();
   const da = document.getElementById('dutyAway');
-  if (da) { const keep = document.activeElement && document.activeElement.id === 'awayNote'; da.innerHTML = awayBoxHtml(); wireAway(da); if (keep) { const n = document.getElementById('awayNote'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }
+  if (da) { const keep = document.activeElement && document.activeElement.id === 'awayNote'; da.innerHTML = dutyChoiceHtml() + awayBoxHtml(); wireAway(da); wireDutyChoice(da); if (keep) { const n = document.getElementById('awayNote'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }
   const sel = document.getElementById('dutyFilter');
   const people = {};
   (board.duty || []).forEach((x) => { people[x.PlayerID] = x.Name; });
@@ -2651,11 +2692,12 @@ function renderDuty() {
   const names = (rows, role) => rows.filter((r) => r.Role === role).map((r) => `<span${String(r.PlayerID) === myId() ? ' style="font-weight:700;color:var(--green-dark)"' : ''}>${escapeHtml(displayName(r.Name))}</span>`).join(', ');
 
   if (dutyView === 'date') {
-    el.innerHTML = `<div class="tbl-wrap"><table class="dt"><thead><tr><th>Duty day</th><th>In person</th><th>Phone in</th><th>Requesting tee times for</th></tr></thead><tbody>
+    const anyPhone = days.some((d) => d.rows.some((r) => r.Role === 'phone')); // none from Jan 1, 2027 (Tom 2026-12-01)
+    el.innerHTML = `<div class="tbl-wrap"><table class="dt"><thead><tr><th>Duty day</th><th>In person</th>${anyPhone ? '<th>Phone in</th>' : ''}<th>Requesting tee times for</th></tr></thead><tbody>
       ${days.map((d) => `<tr class="${d.rows.some((r) => String(r.PlayerID) === myId()) ? 'mine' : ''}">
         <td><b>${escapeHtml(dateShort(d.key))}</b>${swapBtnHtml(d)}${dutyNotesHtml(d.key, d.info)}${d.info.targetClosed ? `<div class="hint" style="color:var(--error)">${escapeHtml(dutyClosedNote(d.key, d.info.target, d.info.targetClosed))}</div>` : d.info.arrive ? `<div class="hint">arrive ${escapeHtml(d.info.arrive)}${d.rows.some((r) => r.Role === 'phone') ? ` · call ${escapeHtml(d.info.call)}` : ''}</div>` : ''}</td>
         <td>${names(d.rows, 'inperson') || '<span class="hint">—</span>'}</td>
-        <td>${names(d.rows, 'phone') || '<span class="hint">—</span>'}</td>
+        ${anyPhone ? `<td>${names(d.rows, 'phone') || '<span class="hint">—</span>'}</td>` : ''}
         <td>${d.info.target ? escapeHtml(dateShort(d.info.target)) : ''}</td>
       </tr>`).join('')}</tbody></table></div>`;
   } else if (dutyView === 'person') {
@@ -2726,7 +2768,34 @@ function weekDaysLabel(m) {
   return `${md(m)}, ${same(m, w) ? keyDate(w).getUTCDate() : md(w)}, ${same(w, f) ? keyDate(f).getUTCDate() : md(f)}`;
 }
 function awayNeedsAnswer() { const q = awayInfo().quarter, m = awayMine(); return !!(q && m && q.state === 'open' && !m.done); }
+// Long-drive members (drive over 15 minutes; Tom 2026-12-01) choose between helping get tee times
+// and a volunteer job. board.dutyAway.choice is only sent to them.
+function dutyChoiceInfo() { return session ? awayInfo().choice || null : null; }
+function dutyChoiceHtml() {
+  const c = dutyChoiceInfo();
+  if (!c) return '';
+  const opts = [['help', 'I will help get tee times']].concat((c.options || []).map((o) => [o, o]));
+  return `<div class="card no-print aw-box" id="dutyChoiceBox">
+    <h3 style="margin:0 0 4px;font-size:1.15em;">Tee Time Duty or a volunteer job</h3>
+    <p class="hint" style="margin:0 0 6px;">Your drive to the club is over 15 minutes, so instead of getting tee times you can volunteer for something else. Choose <b>I will help get tee times</b> to take your turn at the pro shop (three people go in person every Monday, Wednesday and Friday, one week a quarter), or pick a volunteer job.${c.v ? '' : ' Until you choose, you won\'t be given tee time duty.'}</p>
+    <div class="row" style="align-items:center;"><select id="dutyChoiceSel" style="max-width:340px;"><option value="">Choose…</option>${opts.map(([v, l]) => `<option value="${escapeHtml(v)}" ${c.v === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>
+      <button class="primary" id="dutyChoiceSave">Save</button>
+      <span class="hint">${c.v ? `<span class="aw-ok">✓ Saved: ${escapeHtml(c.v === 'help' ? 'I will help get tee times' : c.v)}.</span> You can change it.` : '<span class="aw-due">Not chosen yet.</span>'}</span></div>
+  </div>`;
+}
+function wireDutyChoice(el) {
+  const b = el.querySelector('#dutyChoiceSave');
+  if (!b) return;
+  b.onclick = async () => {
+    const v = document.getElementById('dutyChoiceSel').value;
+    if (!v) { document.getElementById('dutyChoiceSel').focus(); return; }
+    await act('legendsDutyChoiceSave', { choice: v }, v === 'help' ? 'Saved: you will help get tee times.' : `Saved: ${v}.`);
+    renderCurrent();
+  };
+}
 function awayBannerHtml() {
+  const ch = dutyChoiceInfo();
+  if (ch && !ch.v) return `<div class="card no-print aw-banner"><b>Tee Time Duty:</b> your drive is over 15 minutes, so you can choose a volunteer job instead of getting tee times. <button class="link" data-goto-away>Choose now</button></div>`;
   if (!awayNeedsAnswer()) return '';
   const q = awayInfo().quarter;
   return `<div class="card no-print aw-banner"><b>Tee Time Duty ${escapeHtml(q.label)}:</b> please tell us which weeks you can't do, by <b>${escapeHtml(dateShort(q.due))}</b>. <button class="link" data-goto-away>Mark my away weeks</button></div>`;
@@ -2757,7 +2826,7 @@ function awayBoxHtml() {
   </div>`;
 }
 function wireAway(el) {
-  el.querySelectorAll('[data-goto-away]').forEach((b) => b.onclick = () => { selectTab('duty'); setTimeout(() => { const x = document.getElementById('awayBox'); if (x && x.scrollIntoView) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); });
+  el.querySelectorAll('[data-goto-away]').forEach((b) => b.onclick = () => { selectTab('duty'); setTimeout(() => { const x = document.getElementById('dutyChoiceBox') || document.getElementById('awayBox'); if (x && x.scrollIntoView) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); });
   el.querySelectorAll('[data-away-wk]').forEach((c) => c.onchange = () => {
     if (c.checked) awayDraft.weeks.add(c.dataset.awayWk); else awayDraft.weeks.delete(c.dataset.awayWk);
     const l = c.closest('.aw-wk'); l.classList.toggle('away', c.checked);
@@ -3164,28 +3233,42 @@ function renderNewsAdmin(el) {
       showStatus('nwStatus', true, 'Posting…');
       const res = await apiPost('legendsNewsPost', body, false, 180000);
       if (!res.success) { if (!handleAdminRejected(res.error)) showStatus('nwStatus', false, cleanError(res.error)); btn.disabled = false; return; }
-      newsEdit = null; filesEdit = null;
+      // (2026-12-01b) redraw the list after posting. Before, the old table stayed on screen with
+      // newsEdit = null, so its Save / ▲▼ / Remove failed with "reading 'forEach'". Unsaved edits
+      // to the other posts are kept; the new post is added at the top.
+      const had = newsEdit && adminDirty ? newsEdit : null;
+      filesEdit = null;
       adoptBoard(res.data);
+      if (had) {
+        const known = {}; had.forEach((n) => { known[String(n.NewsID)] = true; });
+        newsEdit = (board.news || []).filter((n) => !known[String(n.NewsID)]).map((n) => Object.assign({}, n)).concat(had);
+      } else newsEdit = null;
+      renderNewsAdmin(el);
       showStatus('nwStatus', true, 'Posted — it\'s at the top of the news on the My SUN Snapshot page.');
     } catch (e) { showStatus('nwStatus', false, e.message || 'Could not reach the server — try again.'); btn.disabled = false; }
   };
+  // (2026-12-01b) if the list on screen is out of date, redraw it instead of failing
+  const newsStale = () => { if (newsEdit) return false; renderNewsAdmin(el); showStatus('neStatus', false, 'The list was refreshed. Please make that change again.'); return true; };
   el.querySelectorAll('[data-ne]').forEach((i) => i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', () => {
+    if (newsStale()) return;
     newsEdit[Number(i.dataset.ne)][i.dataset.f] = i.type === 'checkbox' ? (i.checked ? 'TRUE' : '') : i.value; markDirty();
   }));
-  el.querySelectorAll('[data-nrm]').forEach((b) => b.onclick = () => { newsEdit.splice(Number(b.dataset.nrm), 1); markDirty(); renderNewsAdmin(el); });
+  el.querySelectorAll('[data-nrm]').forEach((b) => b.onclick = () => { if (newsStale()) return; newsEdit.splice(Number(b.dataset.nrm), 1); markDirty(); renderNewsAdmin(el); });
   // (Tom 2026-11-28) up/down: swap with the neighbour; saved in this order
   el.querySelectorAll('[data-nmv]').forEach((b) => b.onclick = () => {
+    if (newsStale()) return;
     const [i, d] = b.dataset.nmv.split('|').map(Number), j = i + d;
     if (j < 0 || j >= newsEdit.length) return;
     [newsEdit[i], newsEdit[j]] = [newsEdit[j], newsEdit[i]]; markDirty(); renderNewsAdmin(el);
   });
   const save = document.getElementById('neSave');
   if (save) save.onclick = async () => {
+    if (newsStale()) return;
     showStatus('neStatus', true, 'Saving…');
     try {
       const res = await apiPost('legendsNewsSave', { rows: JSON.stringify(newsEdit) });
       if (!res.success) { if (!handleAdminRejected(res.error)) showStatus('neStatus', false, cleanError(res.error)); return; }
-      adminDirty = false; newsEdit = null; adoptBoard(res.data); showStatus('neStatus', true, 'Saved.');
+      adminDirty = false; newsEdit = null; adoptBoard(res.data); renderNewsAdmin(el); showStatus('neStatus', true, 'Saved.');
     } catch (e) { showStatus('neStatus', false, 'Could not reach the server — try again.'); }
   };
   if (adminDirty) { const n = document.getElementById('adDirty'); if (n) n.hidden = false; }
@@ -3591,7 +3674,6 @@ function pairGamesWire() {
 // with "Make pairings"; they update themselves when someone drops out or joins. Here
 // admins check them, move players between groups and change the tee order.
 let funPair = { key: '', view: null, edit: null };
-const FUN_HOLES = { F9: 'Front 9', B9: 'Back 9' };
 async function loadFunPair(key, action) {
   funPair.key = key;
   showStatus('fpStatus', true, action === 'legendsFunMake' ? 'Making pairings…' : 'Loading…');
@@ -3608,7 +3690,23 @@ function funAdopt(view) {
   adminDirty = false;
   if (adminSub === 'pairfun') renderFunPairAdmin(document.getElementById('adminContent'));
 }
-function funNine(p) { return p && (p.Holes === 'F9' || p.Holes === 'B9') ? p.Holes : '18'; }
+function funNine(p) { return p && (p.Holes === 'F9' || p.Holes === 'B9' || p.Holes === '9E') ? p.Holes : '18'; }
+// Same as laFunSplit_ in LegendsApp.gs: "either nine" players go on the nine that keeps anyone
+// from being alone, then evens the two nines. { front, back, nines: { PlayerID: 'F9'|'B9' } }
+function funSplit(ps) {
+  const n18 = ps.filter((p) => funNine(p) === '18').length;
+  const f = n18 + ps.filter((p) => funNine(p) === 'F9').length, b = n18 + ps.filter((p) => funNine(p) === 'B9').length;
+  const either = ps.filter((p) => funNine(p) === '9E');
+  let best = null;
+  for (let x = 0; x <= either.length; x++) {
+    const front = f + x, back = b + either.length - x;
+    const cost = (ps.length > 1 ? (front === 1 ? 10 : 0) + (back === 1 ? 10 : 0) : 0) + Math.abs(front - back);
+    if (!best || cost < best.cost) best = { cost, x, front, back };
+  }
+  const nines = {};
+  either.forEach((p, i) => { nines[String(p.PlayerID)] = i < best.x ? 'F9' : 'B9'; });
+  return { front: best.front, back: best.back, nines };
+}
 function funById() { const m = {}; const v = funPair.view; v.players.concat(v.standby).forEach((p) => { m[p.PlayerID] = p; }); return m; }
 // Problems with one group, in words: someone alone on a nine, and pairs who played together lately.
 // 'first', 'last' or '' from the sign-up note (same test as laFunWish_ in LegendsApp.gs).
@@ -3631,11 +3729,10 @@ function funGroupNotes(t, i) {
   if (ps.length === 4 && nines > 1) out.push({ bad: true, text: `${nines} nine-hole players — at most one in a foursome.` });
   if (ps.length === 3 && nines > 0 && nines < 3) out.push({ bad: true, text: 'Nine-hole player in a threesome: the others would finish as a twosome. Swap the nine-hole player with an 18-hole player from a foursome.' });
   if (ps.length > 4) out.push({ bad: true, text: `${ps.length} players — at most 4.` });
-  const n18 = ps.filter((p) => funNine(p) === '18');
-  const f9 = ps.filter((p) => funNine(p) === 'F9'), b9 = ps.filter((p) => funNine(p) === 'B9');
+  const sp = funSplit(ps), on = (n) => ps.filter((p) => funNine(p) === '18' || funNine(p) === n || sp.nines[String(p.PlayerID)] === n);
   if (ps.length > 1) {
-    if (n18.length + f9.length === 1) out.push({ bad: true, text: `${firstLast((n18[0] || f9[0]).Name)} would be alone on the front nine.` });
-    if (n18.length + b9.length === 1) out.push({ bad: true, text: `${firstLast((n18[0] || b9[0]).Name)} would be alone on the back nine.` });
+    if (sp.front === 1) out.push({ bad: true, text: `${firstLast(on('F9')[0].Name)} would be alone on the 1st nine.` });
+    if (sp.back === 1) out.push({ bad: true, text: `${firstLast(on('B9')[0].Name)} would be alone on the 2nd nine.` });
   }
   const recent = funPair.view.recent || {};
   for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
@@ -3665,7 +3762,7 @@ function renderFunPairAdmin(el) {
       <h2>Fun Group pairings</h2>
       <div class="row" style="align-items:center;gap:10px;">${dateSel}
         <span class="hint">${v.players.length} playing${v.slots ? ` of ${v.slots} spots` : ''}${v.standby.length ? ` · ${v.standby.length} on standby` : ''}${v.times ? ` · ${escapeHtml(v.times)}` : ''}</span></div>
-      <p class="hint">Pairings are made automatically when sign-ups close (just before the pro shop list goes, so the list shows the groups), or you can make them now. They keep anyone playing 9 holes from leaving an 18-hole player on his own, put at most one nine-hole player in a foursome and none in a threesome (unless all three are), put people on the same tees together where they can, avoid three riders with one walker, and split up people who have played together in the last few rounds. Groups with nine-hole players go out first, and anyone whose sign-up note asks for the first or last group (e.g. "last group please") gets it where possible. If someone drops out or joins, they update themselves: made again from scratch until the pro shop list has gone or you've changed them by hand, and after that only the people who have to move are moved.</p>
+      <p class="hint">Pairings are made automatically when sign-ups close (just before the pro shop list goes, so the list shows the groups), or you can make them now. They keep anyone playing 9 holes from leaving an 18-hole player on his own (players who chose <b>Either nine</b> are put on whichever nine fills their group best), put at most one nine-hole player in a foursome and none in a threesome (unless all three are), put people on the same tees together where they can, avoid three riders with one walker, and split up people who have played together in the last few rounds. Groups with nine-hole players go out first, and anyone whose sign-up note asks for the first or last group (e.g. "last group please") gets it where possible. If someone drops out or joins, they update themselves: made again from scratch until the pro shop list has gone or you've changed them by hand, and after that only the people who have to move are moved.</p>
       ${v.players.length < 6 ? `<p class="status error" style="margin:6px 0;">No pairings with ${v.players.length} Fun Group player${v.players.length === 1 ? '' : 's'}: pairings need at least 6. The pro shop list shows them without groups.</p>` : ''}
       <div class="row"><button class="primary" id="fpMake" ${v.players.length < 6 ? 'disabled' : ''}>${rec ? 'Redo pairings' : 'Make pairings'}</button>
         ${rec ? `<span class="hint">Made ${escapeHtml(when(rec.madeAt))} by ${escapeHtml(rec.madeBy || '')}${rec.edited ? ' · changed by hand' : ''}</span>` : ''}</div>
@@ -3733,7 +3830,7 @@ function funAddRemoveHtml(v, e) {
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;">
       <select id="faWho" style="width:auto;"><option value="">Choose a Legend…</option>${pick.map((r) => `<option value="${escapeHtml(r.PlayerID)}">${escapeHtml(displayName(r.Name))}</option>`).join('')}</select>
       <select id="faTee" style="width:auto;"><option value="">Usual tees</option>${tees.map((t) => `<option>${escapeHtml(t)}</option>`).join('')}</select>
-      <select id="faHoles" style="width:auto;"><option value="18">18 holes</option><option value="F9">Front 9</option><option value="B9">Back 9</option></select>
+      <select id="faHoles" style="width:auto;"><option value="18">18 holes</option><option value="F9">1st nine</option><option value="B9">2nd nine</option><option value="9E">9 holes, either nine</option></select>
       <label style="font-weight:normal;display:flex;gap:4px;align-items:center;"><input type="checkbox" id="faRide" style="width:auto;margin:0;"> Riding</label>
       ${e ? `<select id="faTeam" style="width:auto;"><option value="">Best group</option>${groups}<option value="new">New group</option></select>` : ''}
       <button class="primary" id="faAdd">Add</button>
@@ -3761,16 +3858,17 @@ async function funAddRemove(action, body, msg) {
 function funTeeLabel(i) { const v = funPair.view; return (v.teeList || [])[i] || `Group ${i + 1}`; }
 function drawFunPairs() {
   const v = funPair.view, e = funPair.edit, byId = funById();
-  const chip = (id) => {
+  const chip = (id, nines) => {
     const p = byId[id]; if (!p) return '';
-    const det = [p.Tee, FUN_HOLES[p.Holes] || '18', p.Riding === 'TRUE' ? 'Riding' : 'Walking'].filter(Boolean).join(' · ');
+    const nine = p.Holes === '9E' && nines && nines[id] ? (nines[id] === 'F9' ? '1st nine (either OK)' : '2nd nine (either OK)') : FUN_HOLES[p.Holes] || '18';
+    const det = [p.Tee, nine, p.Riding === 'TRUE' ? 'Riding' : 'Walking'].filter(Boolean).join(' · ');
     return `<div class="pr-chip fp-chip"><b>${escapeHtml(firstLast(p.Name))}</b> <span class="hint">${escapeHtml(det)}${p.Comment ? ` — <i>${escapeHtml(p.Comment)}</i>` : ''}</span></div>`;
   };
   document.getElementById('fpTeams').innerHTML = e.teams.map((t, i) => {
     const mv = (d, sym, lbl) => `<button type="button" class="link pr-mv" data-fpmove="${i}" data-fpdir="${d}" title="${lbl}" ${i + d < 0 || i + d >= e.teams.length ? 'disabled' : ''}>${sym}</button>`;
     const notes = funGroupNotes(t, i);
     return `<tr><td style="white-space:nowrap;"><span class="pr-mvs">${mv(-1, '▲', 'Tee off earlier')}${mv(1, '▼', 'Tee off later')}</span><b>${escapeHtml(funTeeLabel(i))}</b></td>
-      <td>${t.map(chip).join('') || '<span class="hint">(empty)</span>'}</td>
+      <td>${(() => { const nn = funSplit(t.map((id) => byId[id]).filter(Boolean)).nines; return t.map((id) => chip(id, nn)).join(''); })() || '<span class="hint">(empty)</span>'}</td>
       <td>${notes.map((n) => `<div class="${n.bad ? 'status error' : 'hint'}" style="margin:0 0 3px;">${n.bad ? '⚠️ ' : ''}${escapeHtml(n.text)}</div>`).join('')}</td></tr>`;
   }).join('');
   const placed = new Set([].concat(...e.teams));
@@ -4586,7 +4684,7 @@ function renderDutyAdmin(el) {
   el.innerHTML = `
     <div class="card">
       <h2>Tee Time Duty assignments</h2>
-      <p class="hint">Each row is a <b>duty day</b> — the day people go to the pro shop (in person) or phone in. Normally two people go <b>in person</b> and one <b>phones in</b>. On a <b>heavy-demand day</b> (set below) three go in person and the phone-in person is a backup. Names that break the duty lists below show in red. To remove a name, choose <b>✕ Clear (no one)</b> at the top of its list. Each duty day books the round two weeks later, shown as “Wed, Oct 7 <b>for</b> Wed, Oct 21”; click the second date to change it for an unusual day (like a Thursday standing in for a holiday). If the pro shop is closed on a duty day itself (Christmas Day, a snow day; entered under Closures &amp; notices with <b>Pro shop closed too</b> ticked), that duty moves by itself to the closest earlier open day, still booking the same round, and moves back if the closure is removed. Members can also swap dates with each other from the Tee Time Duty tab. Nothing here is saved until you click <b>Save duty</b>.</p>
+      <p class="hint">Each row is a <b>duty day</b> — the day people go to the pro shop in person. From <b>${escapeHtml(dateShortY(noPhoneFrom()))}</b> three people go <b>in person</b> every Monday, Wednesday and Friday and nobody phones in. Before then, two go in person and one <b>phones in</b> (on a <b>heavy-demand day</b>, set below, three go in person and the phone-in person is a backup). Names that break the duty lists below show in red. To remove a name, choose <b>✕ Clear (no one)</b> at the top of its list. Each duty day books the round two weeks later, shown as “Wed, Oct 7 <b>for</b> Wed, Oct 21”; click the second date to change it for an unusual day (like a Thursday standing in for a holiday). If the pro shop is closed on a duty day itself (Christmas Day, a snow day; entered under Closures &amp; notices with <b>Pro shop closed too</b> ticked), that duty moves by itself to the closest earlier open day, still booking the same round, and moves back if the closure is removed. Members can also swap dates with each other from the Tee Time Duty tab. Nothing here is saved until you click <b>Save duty</b>.</p>
       <div class="row" style="margin-bottom:8px;">
         <label class="hint">From <input type="date" id="dFrom" value="${dutyEdit.from}"></label>
         <label class="hint">To <input type="date" id="dTo" value="${dutyEdit.to}"></label>
@@ -4598,7 +4696,7 @@ function renderDutyAdmin(el) {
         <td><b>${escapeHtml(dateShortY(k))}</b>${hv ? ` <span class="imp-bad" title="Heavy demand expected on ${escapeHtml(dateShort(hv))}: three in person">HEAVY${heavyMap()[hv] ? ` · ${escapeHtml(heavyMap()[hv])}` : ''}</span>` : ''} for ${dutyEdit.editTarget === k
           ? `<input type="date" data-target="${k}" value="${d.target || defaultTarget(k)}" style="width:140px;">`
           : `<button class="link" data-edit-target="${k}" title="Change the round this duty day books" style="padding:0;${d.target && d.target !== defaultTarget(k) ? 'font-weight:700;' : ''}">${escapeHtml(dateShortY(d.target || defaultTarget(k)))}</button>`}${k < board.today ? ' <span class="hint">(past)</span>' : ''}${(() => { const t = d.target || defaultTarget(k), c = (board.closures || []).find((x) => x.DateKey === t); return c ? `<div class="hint" style="color:var(--error)">${escapeHtml(dutyClosedNote(k, t, c.Reason || 'Closed'))}</div>` : ''; })()}${dutyAdminClosedHtml(k, d)}${extrasHtml(k, d)}${hv && d.slots.concat(d.extras || []).filter((x) => x.id && x.role === 'inperson').length < 3 ? `<div class="imp-bad hint">Heavy day ${escapeHtml(monDay(hv))}: need three in-person</div>` : ''}</td>
-        ${d.slots.map((sl, i) => `<td>${slotHtml(k, i, sl)}</td>`).join('')}
+        ${d.slots.map((sl, i) => `<td>${sl.role === 'phone' && !phoneDay(k) && !sl.id ? '<span class="hint" title="No phone-in duty from Jan 1, 2027">—</span>' : slotHtml(k, i, sl)}</td>`).join('')}
 </tr>`; }).join('')}
       </tbody></table></div>
       <div class="row" style="margin-top:12px;"><button class="primary" id="dSave">Save duty</button>${dirtyNote}</div>
@@ -4829,6 +4927,7 @@ function dutyRowsFromEdit() {
     const seen = new Set();
     const people = d.slots.concat(d.extras || []);
     if (people.filter((x) => x.id).length > DUTY_SLOTS) return { error: `${dateShortY(k)} has too many names — at most three in person and one phone-in. Remove one with ×.` };
+    if (!phoneDay(k) && people.some((x) => x.id && x.role === 'phone')) return { error: `${dateShortY(k)}: there is no phone-in duty from ${dateShortY(noPhoneFrom())} on. Move that person to an in-person spot.` };
     for (const sl of people) {
       if (!sl.id) continue;
       if (seen.has(sl.id)) { const r = rosterById(sl.id); return { error: `${displayName(r ? r.Name : 'Someone')} is in two spots on ${dateShortY(k)}.` }; }
@@ -4850,7 +4949,25 @@ async function saveDutyEdit() {
 // The lists live in settings (DutyLists, DutyHeavyDays, DutySitOuts — see LegendsApp.gs).
 function dateShortY(key) { return `${dateShort(key)}, ${keyDate(key).getUTCFullYear()}`; }
 function parseJsonSetting(v) { try { const x = JSON.parse(v || '{}'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
-function dutyLists() { return parseJsonSetting(board.settings.DutyLists); }
+// (2026-12-01) The old 'phone' (Phone-in only) status reads as 'far' (drive over 15 min) when its
+// reason mentions the drive, else 'excused' (same as laDutyLists_).
+function dutyLists() {
+  const l = parseJsonSetting(board.settings.DutyLists);
+  Object.keys(l).forEach((id) => { const x = l[id] || {}; if (x.s === 'phone') l[id] = Object.assign({}, x, { s: /drive/i.test(x.r || '') ? 'far' : 'excused' }); });
+  return l;
+}
+// (Tom 2026-12-01) No phone-in duty from this duty day on: three in person every Mon, Wed and Fri.
+function noPhoneFrom() { return String(board.settings.DutyNoPhoneFrom || '2027-01-01'); }
+function phoneDay(key) { return key < noPhoneFrom(); }
+function volunteerOptions() { return String(board.settings.DutyVolunteerOptions || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean); }
+// True if this duty list entry keeps the person off duty (same as laNoDuty_).
+function dutyOff(x) {
+  x = x || {};
+  if (['nonmember', 'medical', 'excused'].includes(x.s)) return true;
+  if (x.s === 'far') return x.v ? x.v !== 'help' : String(board.settings.DutyFarUnansweredHelps).toUpperCase() !== 'TRUE';
+  return false;
+}
+function dutyChoiceText(x) { return !x || !x.v ? 'Not answered yet' : x.v === 'help' ? 'I will help get tee times' : x.v; }
 // Heavy-demand days as { DateKey: reason } (same as laHeavyDays_).
 function heavyMap() {
   const v = String(board.settings.DutyHeavyDays || '').trim();
@@ -4862,19 +4979,23 @@ function heavyDays() { return Object.keys(heavyMap()).sort(); }
 // (two weeks earlier) gets three in person. Returns the round's key, or '' (Tom 2026-11-01).
 function heavyRoundFor(dutyKey, target) { const t = target || defaultTarget(dutyKey); return Object.prototype.hasOwnProperty.call(heavyMap(), t) ? t : ''; }
 function monDay(key) { const d = keyDate(key); return `${MON[d.getUTCMonth()]} ${d.getUTCDate()}`; }
-const DUTY_STATUS = { '': 'In person or phone', phone: 'Phone-in only', inperson: 'In-person only', nonmember: 'HGC non-member', medical: 'Medical leave' };
+const DUTY_STATUS = { '': 'Tee time duty', far: 'Drive over 15 min (may volunteer)', inperson: 'In-person only', excused: 'Excused (e.g. admin role)', nonmember: 'HGC non-member', medical: 'Medical leave' };
 // Why a name can't do this duty ('' = fine).
 function dutyProblem(id, role, key) {
   if (!id) return '';
   const aw = awayReason(id, key);
   if (aw === 'away') return "said they can't do this week";
   if (aw === 'auto') return 'had duty the month before';
-  const r = rosterById(id), s = (dutyLists()[String(id)] || {}).s || '';
+  const r = rosterById(id), x = dutyLists()[String(id)] || {}, s = x.s || '';
   if (r && r.Active === 'FALSE') return 'inactive';
   if (s === 'nonmember') return 'HGC non-member';
   if (s === 'medical') return 'on medical leave';
-  if (role === 'inperson' && s === 'phone') return 'phone-in only';
+  if (role === 'phone' && !phoneDay(key)) return `no phone-in duty from ${dateShortY(noPhoneFrom())}`;
   if (role === 'phone' && s === 'inperson') return 'in-person only';
+  if (phoneDay(key)) return ''; // before then, excused and long-drive people could still phone in
+  if (s === 'excused') return 'excused from duty';
+  if (s === 'far' && x.v && x.v !== 'help') return `volunteering: ${x.v}`;
+  if (s === 'far' && dutyOff(x)) return 'long drive, has not chosen yet';
   return '';
 }
 function dutySlotWarn(id, role, key) { const p = dutyProblem(id, role, key); return p ? `<div class="imp-bad hint">${escapeHtml(p)}</div>` : ''; }
@@ -4900,37 +5021,36 @@ function futureQuarters(n) {
   return out;
 }
 function shuffled(list) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-// Fills a quarter: each week two people in person and one phone-in (from the Phone-in only
-// list first), plus a third in-person person for weeks with heavy days. Everyone eligible
-// gets one week; the rest sit out, picking first those who have sat out least often and
-// longest ago, so nobody sits out twice before everyone has sat out once.
+// Fills a quarter. From DutyNoPhoneFrom (Jan 1, 2027; Tom 2026-12-01) each duty day has three
+// people in person and no phone-in; before that, two in person and one phone-in (plus a third in
+// person on heavy days). One week per person: a week before the change gets a phone-in person for
+// its early days (long-drive people who help, then anyone who isn't in-person only), and a third
+// in-person person when any of its days is on or after the change (or heavy). Everyone eligible
+// (not excused, not volunteering) gets one week; the rest sit out, picking first those who have
+// sat out least often and longest ago, so nobody sits out twice before everyone has sat out once.
 function generateDutyQuarter(qt) {
   const lists = dutyLists();
   const isHeavy = (k) => !!heavyRoundFor(k);
   const sitOuts = parseJsonSetting(board.settings.DutySitOuts);
   const past = Object.keys(sitOuts).filter((q) => q < qt.id).sort();
   const status = (r) => (lists[String(r.PlayerID)] || {}).s || '';
-  const pool = (board.roster || []).filter((r) => r.Active !== 'FALSE' && ['nonmember', 'medical'].indexOf(status(r)) === -1);
+  const pool = (board.roster || []).filter((r) => r.Active !== 'FALSE' && !dutyOff(lists[String(r.PlayerID)]));
   const hist = (r) => { let n = 0, last = ''; past.forEach((q) => { if ((sitOuts[q] || []).map(String).includes(String(r.PlayerID))) { n++; last = q; } }); return { n, last }; };
   const dueFirst = (list) => shuffled(list).sort((a, b) => { const x = hist(a), y = hist(b); return x.n - y.n || (x.last < y.last ? -1 : x.last > y.last ? 1 : 0); });
   const weeks = []; for (let m = qt.start; m <= qt.end; m = addDays(m, 7)) weeks.push(m);
   const playDays = (m) => [0, 2, 4].map((o) => addDays(m, o)).filter((k) => k <= qt.end);
-  const heavyWeek = weeks.map((m) => playDays(m).some(isHeavy));
-  const n = weeks.length;
+  const needPhone = weeks.map((m) => playDays(m).some(phoneDay));
+  const needThird = weeks.map((m) => playDays(m).some((k) => !phoneDay(k) || isHeavy(k)));
+  const need = weeks.reduce((n, m, i) => n + 2 + (needPhone[i] ? 1 : 0) + (needThird[i] ? 1 : 0), 0);
   // Away weeks (Tom 2026-11-21): nobody goes in a week they marked, or in the quarter's first
   // month if they had duty the month before.
   const away = awayMap(qt);
   const free = (r, i) => { const x = away[String(r.PlayerID)]; return !x || (!x.weeks.has(weeks[i]) && !x.auto.has(weeks[i])); };
   const freeCount = (r) => weeks.filter((w, i) => free(r, i)).length;
-  const phoneOnly = pool.filter((r) => status(r) === 'phone'), inPool = pool.filter((r) => status(r) !== 'phone');
-  // Who sits out: as before (fewest past sit-outs first), but someone away all quarter sits out first.
+  // Who sits out: fewest past sit-outs first, but someone away all quarter sits out first.
   const sitFirst = (list) => { const gone = list.filter((r) => !freeCount(r)); return gone.concat(dueFirst(list.filter((r) => freeCount(r)))); };
-  const phoneSit = sitFirst(phoneOnly).slice(0, Math.max(0, phoneOnly.length - n));
-  const callers = phoneOnly.filter((r) => !phoneSit.includes(r));
-  const borrow = Math.max(0, n - callers.length); // not enough phone-in only people: others phone in too
-  const inNeed = 2 * n + heavyWeek.filter(Boolean).length + borrow;
-  const inSit = sitFirst(inPool).slice(0, Math.max(0, inPool.length - inNeed));
-  const inGo = inPool.filter((r) => !inSit.includes(r));
+  const sit = sitFirst(pool).slice(0, Math.max(0, pool.length - need));
+  const go = pool.filter((r) => !sit.includes(r));
   // Fill the weeks with the fewest free people first; in each, pick the people with the fewest
   // free weeks. If a week can't be filled from those taking part, someone due to sit out who
   // is free that week steps in. Best of many tries (fewest open spots, then fewest step-ins).
@@ -4941,15 +5061,16 @@ function generateDutyQuarter(qt) {
     const take = (lists2, i, ok) => {
       for (let L = 0; L < lists2.length; L++) {
         const c = shuffled(lists2[L].filter((r) => !used.has(r.PlayerID) && free(r, i) && ok(r))).sort((a, b) => freeCount(a) - freeCount(b))[0];
-        if (c) { used.add(c.PlayerID); if (L > 0) stepIns++; return c; }
+        if (c) { used.add(c.PlayerID); if (lists2[L] === sit) stepIns++; return c; }
       }
       open++; return null;
     };
     const order = shuffled(weeks.map((w, i) => i)).sort((a, b) => pool.filter((r) => free(r, a)).length - pool.filter((r) => free(r, b)).length);
     order.forEach((i) => {
-      const ph = take([callers, inGo.filter((r) => status(r) === ''), phoneSit, inSit.filter((r) => status(r) === '')], i, (r) => status(r) !== 'inperson');
-      const ins = [take([inGo, inSit], i, () => true), take([inGo, inSit], i, () => true)];
-      if (heavyWeek[i]) ins.push(take([inGo, inSit], i, () => true));
+      const far = (r) => status(r) === 'far';
+      const ph = needPhone[i] ? take([go.filter(far), go, sit], i, (r) => status(r) !== 'inperson') : null;
+      const ins = [take([go, sit], i, () => true), take([go, sit], i, () => true)];
+      if (needThird[i]) ins.push(take([go, sit], i, () => true));
       plan[i] = { ph, ins };
     });
     const score = open * 1000 + stepIns;
@@ -4962,8 +5083,8 @@ function generateDutyQuarter(qt) {
     const [a, b, x] = ins;
     playDays(m).forEach((k) => {
       const people = [a, b].filter(Boolean).map((r) => ({ id: r.PlayerID, role: 'inperson' }));
-      if (isHeavy(k) && x) people.push({ id: x.PlayerID, role: 'inperson' });
-      if (ph) people.push({ id: ph.PlayerID, role: 'phone' }); // on a heavy day, the backup
+      if ((!phoneDay(k) || isHeavy(k)) && x) people.push({ id: x.PlayerID, role: 'inperson' });
+      if (phoneDay(k) && ph) people.push({ id: ph.PlayerID, role: 'phone' }); // on a heavy day, the backup
       days[k] = fillDutySlots(k, people); days[k].target = '';
     });
   });
@@ -4976,6 +5097,9 @@ function dutySetupHtml(importHtml) {
   const lists = dutyLists(), heavy = heavyDays(), why = heavyMap();
   const roster = (board.roster || []).filter((r) => r.Active !== 'FALSE').sort((a, b) => a.Name.localeCompare(b.Name));
   const counts = {}; roster.forEach((r) => { const s = (lists[String(r.PlayerID)] || {}).s || ''; counts[s] = (counts[s] || 0) + 1; });
+  const fars = roster.map((r) => lists[String(r.PlayerID)] || {}).filter((x) => x.s === 'far');
+  const farHelp = fars.filter((x) => x.v === 'help').length, farVol = fars.filter((x) => x.v && x.v !== 'help').length, farOpen = fars.length - farHelp - farVol;
+  const choiceSel = (id, x) => `<select data-dv="${escapeHtml(id)}" style="max-width:230px;"><option value="">Not answered yet</option><option value="help" ${x.v === 'help' ? 'selected' : ''}>I will help get tee times</option>${volunteerOptions().concat(x.v && x.v !== 'help' && !volunteerOptions().includes(x.v) ? [x.v] : []).map((o) => `<option ${x.v === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
   const qs = futureQuarters(4);
   const hasDuty = (qt) => (board.duty || []).filter((d) => d.DateKey >= qt.start && d.DateKey <= qt.end).length;
   const qOptions = qs.map((qt) => `<option value="${qt.id}">${qt.label} (${escapeHtml(dateShortY(qt.start))} – ${escapeHtml(dateShortY(qt.end))})${hasDuty(qt) ? ` — ${hasDuty(qt)} assignments saved` : ''}</option>`).join('');
@@ -4985,7 +5109,7 @@ function dutySetupHtml(importHtml) {
       <h2>Quarter assignments</h2>
       <div class="seg" id="dqTabs" style="margin-bottom:10px;">${tab('gen', 'Generate Assignments')}${tab('imp', 'Import Assignments')}${tab('del', 'Delete Assignments')}</div>
       <div data-dqpane="gen" ${dutyFillTab === 'gen' ? '' : 'hidden'}>
-        <p class="hint"><b>Generate assignments</b> fills a whole quarter in the table above using the lists below: each week two people in person and one phone-in (from the Phone-in only list), and a third person in person for weeks with a heavy-demand day. Everyone eligible gets one week, never one of their <b>away weeks</b> (above); the people left over sit out, starting with those who have sat out least, so nobody sits out twice until everyone else has. Change anything you like (or use Swap weeks), then click <b>Save duty</b>. Nothing is saved until then.</p>
+        <p class="hint"><b>Generate assignments</b> fills a whole quarter in the table above using the lists below: each week three people in person (from ${escapeHtml(dateShortY(noPhoneFrom()))}; before then two in person and one phone-in, plus a third in person for a heavy-demand day). Excused people, HGC non-members, anyone on medical leave and long-drive members who chose a volunteer job (or haven't chosen yet) aren't given duty. Everyone eligible gets one week, never one of their <b>away weeks</b> (above); the people left over sit out, starting with those who have sat out least, so nobody sits out twice until everyone else has. Change anything you like (or use Swap weeks), then click <b>Save duty</b>. Nothing is saved until then.</p>
         <div class="row"><label class="hint">Quarter <select id="dqPick">${qOptions}</select></label><button class="primary" id="dqGen">Generate assignments</button></div>
       </div>
       <div data-dqpane="imp" ${dutyFillTab === 'imp' ? '' : 'hidden'}>${importHtml}</div>
@@ -4997,7 +5121,7 @@ function dutySetupHtml(importHtml) {
     </div>
     <div class="card">
       <h2>Heavy-demand days</h2>
-      <p class="hint">Duty days that book a round in strong demand two weeks later, such as a holiday (for example Mon, Jan 4, 2027 books Mon, Jan 18, Martin Luther King Day). On these days three people go in person; the phone-in person stays on as a backup. Add them before you click Generate.</p>
+      <p class="hint">Duty days that book a round in strong demand two weeks later, such as a holiday (for example Mon, Jan 4, 2027 books Mon, Jan 18, Martin Luther King Day). On these days three people go in person; the phone-in person stays on as a backup. From ${escapeHtml(dateShortY(noPhoneFrom()))} every day has three in person, so these only matter before then. Add them before you click Generate.</p>
       <div class="row" style="flex-wrap:wrap;">${heavy.length ? heavy.map((k) => `<span class="hint" style="border:1px solid #ddd;border-radius:12px;padding:2px 8px;">Need 3 in-person on <b>${escapeHtml(dateShortY(addDays(k, -14)))}</b>${why[k] ? ` due to ${escapeHtml(why[k])}` : ''} <span class="hint">(event ${escapeHtml(dateShort(k))})</span> <button class="link danger" data-heavy-del="${k}" title="Remove" style="font-size:15px;line-height:1;">×</button></span>`).join(' ') : '<span class="hint">None yet.</span>'}</div>
       <div class="row" style="margin-top:8px;align-items:flex-end;flex-wrap:wrap;">
         <label class="hint" style="display:flex;flex-direction:column;gap:2px;">Need 3 in-person on<input type="date" id="dHeavyAdd"></label>
@@ -5007,13 +5131,17 @@ function dutySetupHtml(importHtml) {
       <div id="dHeavyStatus" class="status"></div>
     </div>
     <div class="card">
-      <details><summary><b>Who does tee time duty</b> <span class="hint">— ${counts.phone || 0} phone-in only, ${counts.inperson || 0} in-person only, ${counts.nonmember || 0} HGC non-members, ${counts.medical || 0} on medical leave</span></summary>
-      <p class="hint" style="margin-top:8px;">Phone-in only people are only given the phone-in spot; in-person only people never are. HGC non-members and anyone on medical leave aren't given duty. Inactive members aren't listed and never get duty. Click <b>Save lists</b> when done.</p>
+      <details><summary><b>Who does tee time duty</b> <span class="hint">— ${counts.far || 0} long drive (${farHelp} helping, ${farVol} volunteering, ${farOpen} not answered), ${counts.inperson || 0} in-person only, ${counts.excused || 0} excused, ${counts.nonmember || 0} HGC non-members, ${counts.medical || 0} on medical leave</span></summary>
+      <p class="hint" style="margin-top:8px;">There's no phone-in duty from ${escapeHtml(dateShortY(noPhoneFrom()))} (the old "Phone-in only" list became <b>Drive over 15 min</b> where the reason was the drive, and <b>Excused</b> otherwise). <b>Drive over 15 min</b> members choose on their Tee Time Duty tab between "I will help get tee times" (then they get duty like anyone else) and one of the volunteer jobs below (then they don't); you can also choose for them here. Until they answer they aren't given duty. In-person only people are never given a phone-in spot. Excused people, HGC non-members and anyone on medical leave aren't given duty. Inactive members aren't listed and never get duty. Click <b>Save lists</b> when done.</p>
+      <label class="hint" for="dVolOpts" style="display:block;">Volunteer jobs long-drive members can choose instead (one per line)</label>
+      <textarea id="dVolOpts" rows="4" style="width:100%;max-width:460px;">${escapeHtml(volunteerOptions().join('\n'))}</textarea>
+      <div class="row" style="margin:4px 0 10px;"><button class="secondary" id="dVolSave">Save volunteer jobs</button><span id="dVolStatus" class="status"></span></div>
       <div class="row"><label class="hint">Show <select id="dlFilter"><option value="*">Everyone (${roster.length})</option>${Object.keys(DUTY_STATUS).map((s) => `<option value="${s}">${DUTY_STATUS[s]} (${counts[s] || 0})</option>`).join('')}</select></label></div>
-      <div class="tbl-wrap"><table class="ad"><thead><tr><th>Member</th><th>Duty</th><th>Reason</th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="ad"><thead><tr><th>Member</th><th>Duty</th><th>Reason</th><th>Long drive: choice</th></tr></thead><tbody>
       ${roster.map((r) => { const x = lists[String(r.PlayerID)] || {}; return `<tr data-dl-row="${escapeHtml(r.PlayerID)}"><td>${escapeHtml(r.Name)}</td>
         <td><select data-dl="${escapeHtml(r.PlayerID)}">${Object.keys(DUTY_STATUS).map((s) => `<option value="${s}" ${(x.s || '') === s ? 'selected' : ''}>${DUTY_STATUS[s]}</option>`).join('')}</select></td>
-        <td><input type="text" data-dr="${escapeHtml(r.PlayerID)}" value="${escapeHtml(x.r || '')}" maxlength="80" placeholder="e.g. Drive time over 15 min" style="width:220px;"></td></tr>`; }).join('')}
+        <td><input type="text" data-dr="${escapeHtml(r.PlayerID)}" value="${escapeHtml(x.r || '')}" maxlength="80" placeholder="e.g. Drive time over 15 min" style="width:220px;"></td>
+        <td>${(x.s || '') === 'far' ? choiceSel(r.PlayerID, x) : ''}</td></tr>`; }).join('')}
       </tbody></table></div>
       <div class="row" style="margin-top:8px;"><button class="primary" id="dListsSave">Save lists</button></div>
       <div id="dListsStatus" class="status"></div>
@@ -5099,9 +5227,12 @@ function wireDutySetup(el) {
     el.querySelectorAll('select[data-dl]').forEach((s) => {
       const id = s.dataset.dl, r = el.querySelector(`input[data-dr="${id}"]`).value.trim();
       if (s.value) out[id] = { s: s.value, r };
+      const v = el.querySelector(`select[data-dv="${id}"]`), old = lists[id] || {};
+      if (s.value === 'far') { const ch = v ? v.value : old.s === 'far' ? old.v || '' : ''; if (ch) out[id].v = ch; }
     });
     saveDutySetup({ lists: JSON.stringify(out) }, 'dListsStatus', 'Lists saved.');
   };
+  document.getElementById('dVolSave').onclick = () => saveDutySetup({ volunteer: document.getElementById('dVolOpts').value }, 'dVolStatus', 'Volunteer jobs saved.');
 }
 
 // ---- away weeks on the admin duty page (Tom 2026-11-21) ----
@@ -5145,7 +5276,7 @@ function awayAdminHtml() {
   if (!awayAdminQ || !qs.some((q) => q.id === awayAdminQ)) awayAdminQ = (awayInfo().quarter && qs.some((q) => q.id === awayInfo().quarter.id)) ? awayInfo().quarter.id : qs[0].id;
   const qt = qs.find((q) => q.id === awayAdminQ), map = awayMap(qt), bl = awayBlockedFor(qt);
   const lists = dutyLists();
-  const people = (board.roster || []).filter((r) => r.Active !== 'FALSE' && ['nonmember', 'medical'].indexOf((lists[String(r.PlayerID)] || {}).s || '') === -1).sort((a, b) => a.Name.localeCompare(b.Name));
+  const people = (board.roster || []).filter((r) => r.Active !== 'FALSE' && !dutyOff(lists[String(r.PlayerID)])).sort((a, b) => a.Name.localeCompare(b.Name));
   const answered = people.filter((r) => (map[String(r.PlayerID)] || {}).done).length;
   const withAway = people.filter((r) => { const x = map[String(r.PlayerID)]; return x && x.weeks.size; }).length;
   const shown = people.filter((r) => { const x = map[String(r.PlayerID)] || {}; return awayFilter === 'all' || (awayFilter === 'no' ? !x.done : awayFilter === 'away' ? (x.weeks && x.weeks.size) || (x.auto && x.auto.size) : true); });
@@ -5509,6 +5640,9 @@ function renderDaysAdmin(el) {
 // ---------------- simple list editors (closures, notices, club tee times, events) ----------------
 // One field of a list editor row (shared by the table and the card layouts).
 function leFieldHtml(id, c, r, i) {
+  // c.rowOpts(r) (2026-12-01): a dropdown for this row instead of a text box (null = the usual box)
+  const ro = c.rowOpts ? c.rowOpts(r) : null;
+  if (ro) return `<select data-le="${id}" data-i="${i}" data-f="${c.f}" style="${c.w ? 'width:' + c.w : ''}">${ro.map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(r[c.f] || '') === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`;
   return c.type === 'check'
         ? `<input type="checkbox" data-le="${id}" data-i="${i}" data-f="${c.f}" ${(c.off ? String(r[c.f]).toUpperCase() === 'TRUE' : String(r[c.f]).toUpperCase() !== 'FALSE') ? 'checked' : ''}>`
         : c.type === 'textarea' ? `<textarea data-le="${id}" data-i="${i}" data-f="${c.f}" rows="${c.rows || 2}" placeholder="${escapeHtml(c.ph || '')}" ${c.grow ? 'data-grow="1"' : ''} style="${c.w ? 'width:' + c.w : 'width:100%'}${c.grow ? ';overflow:hidden;resize:none' : ''}">${escapeHtml(r[c.f] || '')}</textarea>`
@@ -5658,7 +5792,10 @@ function renderTournAdmin(el, rows) {
     { f: 'TeeTimes', label: 'Tee times', type: 'number', w: '65px' },
     { f: 'FirstTee', label: 'First tee time', ph: 'from First Tee Time', w: '170px' },
     { f: 'Who', label: 'Who can play', type: 'select', opts: [['all', 'Fun and Nassau'], ['fun', 'Fun Group only']], w: '135px' },
-    { f: 'Game', label: 'Format / game', ph: 'pick or type', w: '190px', list: 'tournGames' },
+    // (Tom 2026-12-01) A Five Dollar Tournament picks only from the tournament formats below, never Larry's games.
+    { f: 'Game', label: 'Format / game', ph: 'pick or type', w: '190px', list: 'tournGames',
+      rowOpts: (r) => (r.Kind === 'five' ? [['', 'Choose a format…']].concat(fmts.map((x) => [x.Name, x.Name]),
+        r.Game && !fmts.some((x) => x.Name === r.Game) ? [[r.Game, r.Game + ' (not a tournament format)']] : []) : null) },
     { f: 'Prizes', label: 'Prizes', ph: '1st, 2nd, 3rd', w: '140px' },
     { f: 'Description', label: 'Details (fills in from the format)', ph: 'How it is played, anything else players should know', type: 'textarea', rows: 3, w: '320px', grow: true },
     { f: 'Title', label: 'Name shown', ph: 'blank = Ten Dollar Tournament etc.', w: '150px' },
@@ -5683,9 +5820,10 @@ function renderTournAdmin(el, rows) {
     `<datalist id="tournGames">${fmts.map((f) => `<option value="${escapeHtml(f.Name)}">`).join('')}${games.filter((g) => !fmts.some((f) => f.Name.toLowerCase() === g.toLowerCase())).map((g) => `<option value="${escapeHtml(g)}">`).join('')}</datalist>
     <div class="card" style="margin-top:-6px;"><div class="row"><button class="secondary" id="tnAddTen">+ Add the Ten Dollar Tournaments for ${year} (last Wednesday of April – August)</button>
       <button class="secondary" id="tnAddFive">+ Add the Five Dollar Tournaments for ${year} (second Wednesday of May – September)</button></div>
-      <p class="hint" style="margin:8px 0 0;">The Five Dollar Tournament takes the Fun Group's 4 tee times that Wednesday, starting at the day's time on Setup › First Tee Time, and the Nassau group keeps its usual times after them.</p>
+      <p class="hint" style="margin:8px 0 0;">The Five Dollar Tournament takes 5 tee times that Wednesday, starting at the day's time on Setup › First Tee Time, and the Nassau group keeps its usual 5 times after them: 10 Legends tee times that day. Tee Time Duty books the usual 9; a member of the Five Dollar Tournament steering committee books the extra one at the pro shop two weeks before. Its <b>Format / game</b> is chosen only from the tournament formats (never Larry's games).</p>
       ${warn.length ? `<div class="status error" style="margin-top:10px;">${warn.map((w) => `<div>⚠️ ${w}</div>`).join('')}</div>` : ''}</div>
     <div id="tnFmtCard"></div>
+    <div id="tnCommCard"></div>
     <div id="tnPairCard"></div>
     <div id="tnMailCard"></div>`;
   wireListEditor(el, 'tn', rows, 'legendsSaveTournaments', cols, (r) => renderTournAdmin(el, r));
@@ -5744,6 +5882,7 @@ function renderTournAdmin(el, rows) {
   el.querySelectorAll('[data-le="tn"][data-f="DateKey"], [data-le="tn"][data-f="Kind"]').forEach((d) => d.addEventListener('change', teePh));
 
   renderTournFmtCard();
+  renderTournCommitteeCard();
   renderTournPairCard();
   renderTournMailCard();
 }
@@ -5758,6 +5897,29 @@ function renderTournFmtCard(rows) {
   wireListEditor(box, 'tf', rows, 'legendsTournFormatsSave', cols, (r) => { tournAdm.fmtOpen = true; renderTournFmtCard(r); });
   box.querySelector('#tfDetails').addEventListener('toggle', (e) => { tournAdm.fmtOpen = e.target.open; });
   box.querySelector('[data-le-save="tf"]').onclick = async () => { const keep = tournAdm.rows; tournAdm.fmt = null; tournAdm.fmtOpen = true; if (await adminSave('legendsTournFormatsSave', { rows: JSON.stringify(rows) }, 'tfStatus', 'Formats saved.')) tournAdm.rows = keep; else tournAdm.fmt = rows; };
+}
+// The Five Dollar Tournament steering committee (Tom 2026-12-01): never put on the same team.
+function fiveCommittee() { return String(board.settings.TournFiveCommittee || '').split(',').map((x) => x.trim()).filter(Boolean); }
+let tournComm = null; // the ticked PlayerIDs while editing
+function renderTournCommitteeCard() {
+  const box = document.getElementById('tnCommCard');
+  if (!box) return;
+  if (tournMyKinds().indexOf('five') === -1) { box.innerHTML = ''; return; }
+  if (!tournComm) tournComm = new Set(fiveCommittee());
+  const roster = (board.roster || []).filter((r) => r.Active !== 'FALSE' || tournComm.has(String(r.PlayerID))).sort((a, b) => a.Name.localeCompare(b.Name));
+  const names = roster.filter((r) => tournComm.has(String(r.PlayerID))).map((r) => displayName(r.Name));
+  box.innerHTML = `<div class="card"><details id="tcDetails" ${tournAdm.commOpen ? 'open' : ''}><summary style="cursor:pointer;font-weight:600;">Five Dollar Tournament steering committee (${tournComm.size})</summary>
+    <p class="hint">${names.length ? escapeHtml(names.join(', ')) + '. ' : ''}When Five Dollar Tournament teams are made, two committee members are never put on the same team (if there are more members playing than teams, as few as possible share). One of them books the extra tee time at the pro shop two weeks before each Five Dollar Tournament. Tick the members, then click Save.</p>
+    <div class="tc-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 12px;max-height:320px;overflow:auto;">${roster.map((r) => `<label style="font-weight:normal;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-tc="${escapeHtml(r.PlayerID)}" ${tournComm.has(String(r.PlayerID)) ? 'checked' : ''} style="width:auto;margin:0;"> ${escapeHtml(r.Name)}</label>`).join('')}</div>
+    <div class="row" style="margin-top:8px;"><button class="primary" id="tcSave">Save</button></div>
+    <div id="tcStatus" class="status"></div></details></div>`;
+  box.querySelector('#tcDetails').addEventListener('toggle', (e) => { tournAdm.commOpen = e.target.open; });
+  box.querySelectorAll('[data-tc]').forEach((c) => c.onchange = () => { if (c.checked) tournComm.add(c.dataset.tc); else tournComm.delete(c.dataset.tc); markDirty(); });
+  document.getElementById('tcSave').onclick = async () => {
+    const keepRows = tournAdm.rows, ids = [...tournComm];
+    tournAdm.commOpen = true;
+    if (await adminSave('legendsTournCommitteeSave', { ids: ids.join(',') }, 'tcStatus', 'Committee saved.')) { tournComm = null; tournAdm.rows = keepRows; }
+  };
 }
 // Pairings and the email for one tournament.
 function renderTournPairCard() {
@@ -5776,17 +5938,19 @@ function renderTournPairCard() {
     tournAdm.edit = e;
     const placed = {}; e.teams.forEach((tm) => tm.forEach((id) => { placed[id] = true; }));
     const unplaced = v.players.filter((p) => !placed[p.PlayerID]);
-    const nm = (p) => `${escapeHtml(displayName(p.Name))} <span class="hint">${escapeHtml(p.HI || '–')}${p.Tee ? ' · ' + escapeHtml(p.Tee) : ''}</span>`;
+    const comm = new Set((v.committee || []).map(String));
+    const nm = (p) => `${escapeHtml(displayName(p.Name))}${comm.has(String(p.PlayerID)) ? ' <span class="hint" title="Five Dollar Tournament steering committee">★ committee</span>' : ''} <span class="hint">${escapeHtml(p.HI || '–')}${p.Tee ? ' · ' + escapeHtml(p.Tee) : ''}</span>`;
     const moveSel = (id, at) => `<select data-tn-move="${escapeHtml(id)}">${e.teams.map((_, i) => `<option value="${i}" ${i === at ? 'selected' : ''}>Team ${i + 1}</option>`).join('')}<option value="new">New team</option><option value="out" ${at === -1 ? 'selected' : ''}>Not on a team</option></select>`;
     const hiNum = (p) => { const h = cleanHi(p && p.HI); return h ? (h[0] === '+' ? -Number(h.slice(1)) : Number(h)) : null; };
     const mean = (tm) => { const xs = tm.map((id) => hiNum(byId[id])).filter((x) => x !== null); return xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : '–'; };
     const teamRows = e.teams.map((tm, i) => {
       const hs = (id) => { const h = hiNum(byId[id]); return h === null ? 99 : h; };
       const ids = tm.slice().sort((a, b) => hs(a) - hs(b));
-      return `<tr><td><b>${escapeHtml((t.teeList || [])[i] || 'TBD')}</b></td><td>Team ${i + 1}</td><td>${ids.map((id, k) => byId[id] ? `<div class="tn-p"><b>${'ABCDE'[k]}</b> ${nm(byId[id])} ${moveSel(id, i)}</div>` : '').join('')}</td><td>${mean(tm)}</td></tr>`;
+      const cn = tm.filter((id) => comm.has(String(id))).length;
+      return `<tr><td><b>${escapeHtml((t.teeList || [])[i] || 'TBD')}</b></td><td>Team ${i + 1}</td><td>${ids.map((id, k) => byId[id] ? `<div class="tn-p"><b>${'ABCDE'[k]}</b> ${nm(byId[id])} ${moveSel(id, i)}</div>` : '').join('')}${cn > 1 ? '<div class="status error" style="margin:4px 0 0;">⚠️ Two steering committee members on this team.</div>' : ''}</td><td>${mean(tm)}</td></tr>`;
     }).join('');
     body = `<p class="hint">${v.players.length} signed up of ${t.slots} places${v.standby.length ? `, ${v.standby.length} on standby` : ''} · ${escapeHtml(tournWhoText(t))} · ${t.teeTimes} tee times · ${escapeHtml(tournTimes(t))} · sign-ups ${tournState(t) === 'closed' ? 'closed' : 'close'} ${escapeHtml(dateShort(t.closes))} at 11:59 PM.</p>
-      <p class="hint">Teams are made by ranking the players by Handicap Index into A, B, C and D players and giving each team one of each, trying thousands of mixes and keeping the one with the closest team averages (and the fewest partners from the last tournament). They're made automatically when sign-ups close, or click <b>Make teams</b> any time. Use the menus to move a player, then <b>Save teams</b>.</p>
+      <p class="hint">Teams are made by ranking the players by Handicap Index into A, B, C and D players and giving each team one of each, trying thousands of mixes and keeping the one with the closest team averages (and the fewest partners from the last tournament)${comm.size ? ', with no two Five Dollar Tournament steering committee members (★) on the same team' : ''}. They're made automatically when sign-ups close, or click <b>Make teams</b> any time. Use the menus to move a player, then <b>Save teams</b>.</p>
       <div class="row"><button class="primary" id="tnMake">${e.teams.length ? 'Redo teams' : 'Make teams'}</button>${e.teams.length ? '<button class="secondary" id="tnSave">Save teams</button>' : ''}</div>
       ${v.gone.length ? `<p class="status error">No longer signed up (left out): ${v.gone.map((g) => escapeHtml(displayName(g.Name || g.PlayerID))).join(', ')}</p>` : ''}
       ${e.teams.length ? `<div class="tbl-wrap"><table class="ad"><thead><tr><th>Tee time</th><th>Team</th><th>Players (index · tees)</th><th>Avg index</th></tr></thead><tbody>${teamRows}</tbody></table></div>` : '<p class="hint">No teams yet.</p>'}
@@ -6032,7 +6196,7 @@ function parseSugFunComment(comment, teeOptions) {
   const tee = (white && gold) || (hybrid && !red && !gold) || (hybrid && white) ? 'White/Gold' : (red && gold) || (hybrid && red) ? 'Gold/Red' : gold ? 'Gold' : red ? 'Red' : white ? 'White' : '';
   out.tee = (teeOptions || []).indexOf(tee) !== -1 ? tee : '';
   if (tee && !out.tee) unknown = true;
-  // A 9-hole round starts as Front 9 unless the comment says back/second; the player can change it.
+  // A 9-hole round starts as the 1st nine unless the comment says back/second; the player can change it.
   out.holes = holes === '9' ? (back ? 'B9' : 'F9') : '18';
   if (unsure || (tee && !out.tee)) out.note = raw.slice(0, 120);
   else if (unknown) {
@@ -6055,7 +6219,7 @@ function sugNassauComment(comment, tees) {
   const f = parseSugFunComment(comment, tees);
   return { tee: f.tee, note: f.note || (f.riding ? String(comment || '').trim().slice(0, 120) : '') };
 }
-function sugFunDetail(x) { return [x.tee, x.holes === 'F9' ? 'Front 9' : x.holes === 'B9' ? 'Back 9' : '18', x.riding ? 'Riding' : ''].filter(Boolean).join(' '); }
+function sugFunDetail(x) { return [x.tee, FUN_HOLES[x.holes] || '18', x.riding ? 'Riding' : ''].filter(Boolean).join(' '); }
 function renderSugImportAdmin(el) {
   el.innerHTML = `
     <div class="card">
@@ -6194,7 +6358,7 @@ const EMAIL_TYPES = [
     wording: [['ProShopMessage', 'Message added after “Hello — here are the Heritage Legends players…” (optional)', 2], ['ProShopFooterText', 'Closing line', 2]] },
   { type: 'funpairings', prefix: 'FunPairings', on: 'FunPairingsResend', title: 'Changes in Fun Group Pairings',
     desc: 'After the combined list has gone, if someone in the Fun group drops out or joins, or the groups change, this tells the Fun players. Changes are gathered and sent once a morning at 5 AM; on the day of play after 5 AM they go right away. When the combined list\'s updates are on, the pro shop hears about changes from those instead (5 PM the day before and about an hour before the first tee time). The day before play, if the group\'s evening “players for tomorrow” email is on, the evening email tells the players what changed.',
-    boiler: 'Filled in automatically: what changed (who is out and who is in), then each group under its tee time, with every player\'s tees, holes (18 / Front 9 / Back 9), riding or walking and sign-up note; anyone not in a group yet; how many are playing, riding and walking; and the standby list in order.',
+    boiler: 'Filled in automatically: what changed (who is out and who is in), then each group under its tee time, with every player\'s tees, holes (18 / 1st nine / 2nd nine / either nine), riding or walking and sign-up note; anyone not in a group yet; how many are playing, riding and walking; and the standby list in order.',
     wording: [['FunPairingsMessage', 'Message added after “Hello — the Heritage Legends Fun group pairings… have changed” (optional)', 2], ['FunPairingsFooterText', 'Closing line', 2]] },
   { type: 'nassauchanges', prefix: 'NassauChanges', on: 'NassauChangesResend', title: 'Changes to Nassau Pairings',
     desc: 'Only after the Game-day Pairings email has gone on the morning of play (Tom 2026-11-27: the Nassau pairings are announced that morning, so nothing goes when sign-ups close): if someone in the Nassau group drops out or joins, or the pairings change, this tells the Nassau players right away. When the combined list\'s updates are on, the pro shop hears about changes from those instead.',
@@ -6847,16 +7011,16 @@ async function renderActivityAdmin(el) {
 // ====================== BOOT ======================
 async function loadVersion() {
   const el = document.getElementById('verBadge');
-  el.textContent = `${ENV.toUpperCase()} · Page ${APP_VERSION} · Backend …`;
+  el.textContent = `${ENV.toUpperCase()}${backendTag()} · Page ${APP_VERSION} · Backend …`;
   try {
     const res = await apiGet('getVersion');
-    el.textContent = `${ENV.toUpperCase()} · Page ${APP_VERSION} · Backend ${res.success ? res.data.version : 'unknown'}`;
+    el.textContent = `${ENV.toUpperCase()}${backendTag()} · Page ${APP_VERSION} · Backend ${res.success ? res.data.version : 'unknown'}`;
     // LegendsApp.gs carries its own version; if it doesn't match Code.gs, one file wasn't pasted.
     if (res.success && res.data.legends !== res.data.version) {
       el.textContent += ` · LegendsApp.gs ${res.data.legends || 'old'} (doesn't match: paste both .gs files, then deploy a new version)`;
       el.style.color = '#ffd27a'; el.style.fontWeight = '700';
     }
-  } catch (e) { el.textContent = `${ENV.toUpperCase()} · Page ${APP_VERSION} · Backend unreachable`; }
+  } catch (e) { el.textContent = `${ENV.toUpperCase()}${backendTag()} · Page ${APP_VERSION} · Backend unreachable`; }
 }
 (function boot() {
   if (typeof window === 'undefined' || !document.getElementById('app')) return;
