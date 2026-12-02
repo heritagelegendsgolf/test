@@ -265,7 +265,7 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
   .aw-dates label { margin: 0; } .aw-dates-btns { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .sec-nav { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
   .sec-nav .subtab-btn { padding: 5px 11px; } .sec-nav-all { margin-left: auto; white-space: nowrap; font-size: .86rem; }
-  .sec-card { scroll-margin-top: 70px; } .sec-h { cursor: pointer; display: flex; align-items: baseline; gap: 10px; } .sec-tg { font-size: .8rem; font-weight: 400; margin-left: auto; }
+  .sec-card { scroll-margin-top: 70px; } .sec-h { cursor: pointer; display: flex; align-items: baseline; gap: 10px; } .sec-tg { font-size: .8rem; font-weight: 400; margin-left: auto; padding: 3px 10px; white-space: nowrap; } .sec-caret { color: var(--green); width: 1em; display: inline-block; }
   .sec-collapsed > :not(.sec-h) { display: none !important; } .sec-collapsed > .sec-h { margin-bottom: 0; }
   @media (max-width: 600px) { .sec-nav { position: static; } .sec-nav-all { margin-left: 0; } }
   .subtab-btn.active { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
@@ -333,6 +333,10 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
   .le-f.le-check label { margin:0; }
   .admin-add-queue { margin-top: 6px; }
   .name-chip.pending-add { border-style: dashed; opacity: .85; }
+  .name-chip.pending-rm, ol.names li.pending-rm { text-decoration: line-through; color: var(--error); }
+  .name-chip.pending-rm { border: 1px dashed var(--error); background: #fdeeee; }
+  .name-chip.pending-rm .chip-remove, ol.names li.pending-rm .rm { text-decoration: none; }
+  .admin-rm-queue { margin-top: 6px; padding: 6px 8px; border: 1px dashed var(--error); border-radius: 8px; background: #fdf4f4; }
   .duty-instr { background: #f4f1e6; border-radius: 8px; padding: 10px 12px; margin: 4px 0 12px; font-size: 0.92rem; line-height: 1.45; } .duty-instr div + div { margin-top: 6px; } .duty-instr b { color: var(--green-dark); }
   .duty-box { background: #f4f1e6; border-radius: 8px; padding: 9px 11px; margin-top: 10px; font-size: 0.88rem; }
   .duty-box b { color: var(--green-dark); }
@@ -594,7 +598,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-01c';
+const APP_VERSION = '2026-12-02a';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -1820,8 +1824,8 @@ function funPick(key) {
 let adminEditId = null;
 function chipHtml(s, n, key) {
   const det = detailText(s);
-  const rm = amAdmin() ? `<button class="chip-remove" title="Change ${escapeHtml(displayName(s.Name))}'s tees or comment" data-admin-edit="${escapeHtml(s.SignupID)}">✎</button><button class="chip-remove" title="Remove ${escapeHtml(displayName(s.Name))}" data-admin-rm="${escapeHtml(s.SignupID)}">×</button>` : '';
-  return `<span class="name-chip ${String(s.PlayerID) === myId() ? 'me' : ''}"><span class="chip-n">${n}</span>${escapeHtml(displayName(s.Name))}${det ? `<span class="chip-det">${escapeHtml(det)}</span>` : ''}${s.Note ? `<span class="chip-note">${escapeHtml(s.Note)}</span>` : ''}${rm}</span>${amAdmin() && adminEditId === s.SignupID ? adminEditHtml(s) : ''}`;
+  const rm = amAdmin() ? `<button class="chip-remove" title="Change ${escapeHtml(displayName(s.Name))}'s tees or comment" data-admin-edit="${escapeHtml(s.SignupID)}">✎</button>${adminRmBtnHtml(s, 'chip-remove')}` : '';
+  return `<span class="name-chip ${String(s.PlayerID) === myId() ? 'me' : ''}${amAdmin() && adminRmQueue.has(s.SignupID) ? ' pending-rm' : ''}"><span class="chip-n">${n}</span>${escapeHtml(displayName(s.Name))}${det ? `<span class="chip-det">${escapeHtml(det)}</span>` : ''}${s.Note ? `<span class="chip-note">${escapeHtml(s.Note)}</span>` : ''}${rm}</span>${amAdmin() && adminEditId === s.SignupID ? adminEditHtml(s) : ''}`;
 }
 function adminEditHtml(s) {
   const hasTee = s.Group === 'fun' || s.Group === 'nassau' || String(s.Group).indexOf('tourn:') === 0, tees = String(s.Group).indexOf('tourn:') === 0 ? tournTees() : TEE_LIST();
@@ -1837,7 +1841,7 @@ function tournChipsHtml(d, g) {
       <div class="ts-chip-group-label">${TOURN_ICON} ${escapeHtml(t.title)} · ${escapeHtml(tournTimes(t))} · ${t.teeTimes} tee times · ${inL.length} of ${t.slots}</div>
       ${inL.map((s, i) => chipHtml(s, i + 1)).join('') || '<span class="ts-empty">No one signed up yet</span>'}
       ${sb.length ? `<div class="ts-chip-group-label standby">Standby (${sb.length} of ${t.standbySlots})</div>${sb.map((s, i) => chipHtml(s, i + 1)).join('')}` : ''}
-      ${amAdmin() && !d.closed ? adminAddHtml(t.DateKey, t.group) : ''}`;
+      ${amAdmin() ? adminRmBarHtml(t.DateKey, t.group) : ''}${amAdmin() && !d.closed ? adminAddHtml(t.DateKey, t.group) : ''}`;
 }
 function groupChipsHtml(d, g) {
   const list = groupList(d.DateKey, g), slots = g === 'fun' ? d.funSlots : d.nassauSlots;
@@ -1846,7 +1850,7 @@ function groupChipsHtml(d, g) {
     // the tournament uses this group's tee times; anyone still on the list signed up before it was set up
     return `<div class="grp2"><div class="ts-chip-group-label">${g === 'fun' ? 'Fun group' : 'Nassau group'}</div>
       ${tournChipsHtml(d, g) || `<span class="ts-empty">${TOURN_ICON} No ${g === 'fun' ? 'Fun Group' : 'Nassau'} round this day: it's the ${escapeHtml(tt)}.</span>`}
-      ${list.length ? `<div class="ts-chip-group-label standby">Signed up before the tournament was set up</div>${list.map((s, i) => chipHtml(s, i + 1, d.DateKey)).join('')}` : ''}</div>`;
+      ${list.length ? `<div class="ts-chip-group-label standby">Signed up before the tournament was set up</div>${list.map((s, i) => chipHtml(s, i + 1, d.DateKey)).join('')}${amAdmin() ? adminRmBarHtml(d.DateKey, g) : ''}` : ''}</div>`;
   }
   const inL = list.slice(0, slots), sb = list.slice(slots);
   const n = g === 'fun' ? d.funTeeTimes : d.nassauTeeTimes;
@@ -1854,7 +1858,7 @@ function groupChipsHtml(d, g) {
       <div class="ts-chip-group-label">${g === 'fun' ? 'Fun group' : 'Nassau group'} · ${escapeHtml(g === 'fun' ? d.funTimes : d.nassauTimes)}${n ? ` · ${n} tee times` : ''} · ${inL.length} of ${slots}</div>
       ${inL.length ? inL.map((s, i) => chipHtml(s, i + 1, d.DateKey)).join('') : '<span class="ts-empty">No one signed up yet</span>'}
       ${sb.length ? `<div class="ts-chip-group-label standby">Standby (${sb.length} of ${d.standbySlots})</div>${sb.map((s, i) => chipHtml(s, i + 1, d.DateKey)).join('')}` : ''}
-      ${amAdmin() && !d.closed ? adminAddHtml(d.DateKey, g) : ''}
+      ${amAdmin() ? adminRmBarHtml(d.DateKey, g) : ''}${amAdmin() && !d.closed ? adminAddHtml(d.DateKey, g) : ''}
     </div>`;
 }
 function dutyLineHtml(key) {
@@ -2010,7 +2014,7 @@ function schedEventCardHtml(e) {
         ${(cap ? list.slice(0, cap) : list).map((s, i) => chipHtml(s, i + 1)).join('') || '<span class="ts-empty">No one signed up yet</span>'}
         ${cap && list.length > cap ? `<div class="ts-chip-group-label standby">Standby</div>${list.slice(cap).map((s, i) => chipHtml(s, i + 1)).join('')}` : ''}
         ${mine ? myNoteEditorHtml(key, mine).replace('My note', escapeHtml(e.GuestPrompt || 'My note')) : ''}
-        ${amAdmin() ? adminAddHtml(e.DateKey, group) : ''}` : ''}
+        ${amAdmin() ? adminRmBarHtml(e.DateKey, group) + adminAddHtml(e.DateKey, group) : ''}` : ''}
       </div>
     </div>`;
 }
@@ -2147,7 +2151,7 @@ function schedTournCardHtml(t, withDuty) {
         ${sb.length ? `<div class="ts-chip-group-label standby">Standby (${sb.length} of ${t.standbySlots})</div>${sb.map((s, i) => chipHtml(s, i + 1)).join('')}` : ''}
         ${tournPairsHtml(t)}
         ${m && st !== 'closed' ? myNoteEditorHtml(key, m.s) : ''}
-        ${amAdmin() ? adminAddHtml(t.DateKey, t.group) : ''}` : ''}
+        ${amAdmin() ? adminRmBarHtml(t.DateKey, t.group) + adminAddHtml(t.DateKey, t.group) : ''}` : ''}
       </div>
     </div>`;
 }
@@ -2365,8 +2369,8 @@ function namesListHtml(list, from, to, key) {
   const mine = myId();
   return list.slice(from, to).map((s) => {
     const det = detailText(s);
-    const rm = amAdmin() ? `<button class="rm" title="Remove ${escapeHtml(displayName(s.Name))}" data-admin-rm="${escapeHtml(s.SignupID)}">×</button>` : '';
-    return `<li class="${String(s.PlayerID) === mine ? 'me' : ''}">${escapeHtml(displayName(s.Name))}${det ? `<span class="det">${escapeHtml(det)}</span>` : ''}${s.Note ? `<span class="note">${escapeHtml(s.Note)}</span>` : ''}${rm}</li>`;
+    const rm = amAdmin() ? adminRmBtnHtml(s, 'rm') : '';
+    return `<li class="${String(s.PlayerID) === mine ? 'me' : ''}${amAdmin() && adminRmQueue.has(s.SignupID) ? ' pending-rm' : ''}">${escapeHtml(displayName(s.Name))}${det ? `<span class="det">${escapeHtml(det)}</span>` : ''}${s.Note ? `<span class="note">${escapeHtml(s.Note)}</span>` : ''}${rm}</li>`;
   }).join('');
 }
 
@@ -2398,7 +2402,7 @@ function groupBlockHtml(d, group, state) {
     }
   }
   const form = openForm && openForm.key === d.DateKey && openForm.group === group ? joinFormHtml(d, group) : '';
-  const adminAdd = amAdmin() && !d.closed ? adminAddHtml(d.DateKey, group) : '';
+  const adminAdd = (amAdmin() ? adminRmBarHtml(d.DateKey, group) : '') + (amAdmin() && !d.closed ? adminAddHtml(d.DateKey, group) : '');
   return `
     <div class="grp">
       <div class="grp-head">
@@ -2438,6 +2442,21 @@ function joinFormHtml(d, group) {
     </div>`;
 }
 
+// Admins mark several names with ×, then remove them all with one save (Tom 2026-12-02).
+// Marked names are crossed out and wait here until "Remove"; × again un-marks one.
+const adminRmQueue = new Set();
+function adminRmBtnHtml(s, cls) {
+  const n = escapeHtml(displayName(s.Name)), on = adminRmQueue.has(s.SignupID);
+  return `<button class="${cls}" title="${on ? 'Keep ' + n + ' (un-mark)' : 'Mark ' + n + ' to remove'}" data-admin-rm="${escapeHtml(s.SignupID)}">${on ? '↺' : '×'}</button>`;
+}
+function adminRmList(key, group) { return (board.signups || []).filter((s) => s.Group === group && (group.indexOf(':') !== -1 || s.DateKey === key) && adminRmQueue.has(s.SignupID)); }
+function adminRmBarHtml(key, group) {
+  const marked = adminRmList(key, group);
+  if (!marked.length) return '';
+  const qk = escapeHtml(key + '|' + group);
+  return `<div class="admin-rm-queue"><span class="hint">Marked to remove: <b>${marked.map((s) => escapeHtml(displayName(s.Name))).join(', ')}</b>. Click × on more names, or ↺ to keep one.</span>
+    <div class="row" style="margin-top:6px;"><button class="primary save-due" data-admin-rm-go="${qk}">Remove ${marked.length} player${marked.length === 1 ? '' : 's'}</button><button class="link" data-admin-rm-clear="${qk}">Cancel</button></div></div>`;
+}
 // Admins pick several names, then add them all at once (Tom 2026-11-23). Picked names wait here until "Add".
 const adminAddQueue = {};
 function adminAddHtml(key, group) {
@@ -2501,7 +2520,7 @@ function eventCardHtml(e) {
         ${standby.length ? `<div class="standby-head">Standby</div><ol class="names standby">${namesListHtml(list, cap, list.length)}</ol>` : ''}
         ${actions ? `<div class="grp-actions">${actions}</div>` : ''}
         ${form}
-        ${amAdmin() ? adminAddHtml(e.DateKey, group) : ''}
+        ${amAdmin() ? adminRmBarHtml(e.DateKey, group) + adminAddHtml(e.DateKey, group) : ''}
       </div>
     </div>`;
 }
@@ -2518,7 +2537,9 @@ function wireSignups(el) {
   el.querySelectorAll('[data-join]').forEach((b) => b.onclick = () => { openForm = { key: b.dataset.join, group: b.dataset.group, mode: 'join' }; renderCurrent(); });
   el.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => { openForm = { key: b.dataset.key, group: b.dataset.group, mode: 'edit', signupId: b.dataset.edit }; renderCurrent(); });
   el.querySelectorAll('[data-leave]').forEach((b) => b.onclick = () => leaveSignup(b.dataset.leave, !!b.dataset.late, false));
-  el.querySelectorAll('[data-admin-rm]').forEach((b) => b.onclick = () => leaveSignup(b.dataset.adminRm, false, true));
+  el.querySelectorAll('[data-admin-rm]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); const id = b.dataset.adminRm; if (adminRmQueue.has(id)) adminRmQueue.delete(id); else adminRmQueue.add(id); renderCurrent(); });
+  el.querySelectorAll('[data-admin-rm-clear]').forEach((b) => b.onclick = () => { const p = b.dataset.adminRmClear, i = p.indexOf('|'); adminRmList(p.slice(0, i), p.slice(i + 1)).forEach((s) => adminRmQueue.delete(s.SignupID)); renderCurrent(); });
+  el.querySelectorAll('[data-admin-rm-go]').forEach((b) => b.onclick = () => adminRemoveMany(b.dataset.adminRmGo));
   el.querySelectorAll('[data-admin-edit]').forEach((b) => b.onclick = () => { adminEditId = adminEditId === b.dataset.adminEdit ? null : b.dataset.adminEdit; renderCurrent(); });
   el.querySelectorAll('[data-admin-edit-form]').forEach((f) => {
     const id = f.dataset.adminEditForm, s = (board.signups || []).find((x) => x.SignupID === id);
@@ -2613,6 +2634,27 @@ async function switchGroup(signupId, key, toGroup) {
   body.tee = s && s.Tee && TEE_LIST().indexOf(s.Tee) !== -1 ? s.Tee : df.tee;
   if (pick) { body.tee = pick.tee; body.holes = pick.holes; body.riding = pick.riding; }
   await act('legendsJoin', body, `Switched to the ${toGroup === 'fun' ? 'Fun' : 'Nassau'} group${toGroup === 'fun' ? '.' : ' — check your tees.'}`);
+}
+// Removes all the marked players of one list in one save (Tom 2026-12-02). Goes from the bottom of the
+// list up, so a marked standby player is gone before anyone above them leaves and nobody marked "moves up".
+async function adminRemoveMany(qk) {
+  const i = qk.indexOf('|'), key = qk.slice(0, i), group = qk.slice(i + 1);
+  const marked = adminRmList(key, group);
+  if (!marked.length || busy) return;
+  const ids = marked.map((s) => s.SignupID).reverse();
+  busy = true;
+  toast(`Removing ${ids.length} player${ids.length === 1 ? '' : 's'}…`);
+  try {
+    const res = await apiPost('legendsLeave', { asAdmin: true, many: JSON.stringify(ids) }, true);
+    if (!res.success) { if (!handleSignedOut(res.error)) toast(cleanError(res.error), true); return; }
+    const r = res.data.removeResult || { removed: ids, failed: [] };
+    r.removed.forEach((id) => adminRmQueue.delete(id)); // anyone who couldn't be removed stays marked
+    adoptBoard(res.data);
+    if (!r.failed.length) toast(`${r.removed.length} player${r.removed.length === 1 ? '' : 's'} removed.`);
+    else toast(`${r.removed.length} of ${ids.length} removed. ${r.failed.map((f) => { const s = marked.find((x) => x.SignupID === f.signupId); return displayName(s ? s.Name : '') + ': ' + cleanError(f.error); }).join(' ')}`, true);
+  } catch (e) {
+    toast('Could not reach the server — check your connection and try again.', true);
+  } finally { busy = false; renderCurrent(); }
 }
 // Adds all the picked players in one save, in the order they were picked (Tom 2026-11-24).
 async function adminAddMany(qk) {
@@ -4762,7 +4804,7 @@ function sectionNav(el, collapsed) {
   const cards = [...el.children].filter((c) => c.classList.contains('card'));
   const secs = cards.map((c, i) => {
     const h = c.querySelector(':scope > h2'), det = h ? null : c.querySelector(':scope > details');
-    const title = (h ? h.textContent : det ? det.querySelector('summary b').textContent : '').trim();
+    const title = (h ? [...h.childNodes].filter((n) => !(n.classList && (n.classList.contains('sec-caret') || n.classList.contains('sec-tg')))).map((n) => n.textContent).join('') : det ? det.querySelector('summary b').textContent : '').trim();
     return title ? { c, h, det, title, id: 'sec-' + i } : null;
   }).filter(Boolean);
   if (secs.length < 2) return;
@@ -4770,14 +4812,16 @@ function sectionNav(el, collapsed) {
     if (x.det) return;
     const hide = collapsed.has(x.title);
     x.c.classList.toggle('sec-collapsed', hide);
-    const t = x.h.querySelector('.sec-tg'); if (t) t.textContent = hide ? '▸ Show' : '▾ Hide';
+    const t = x.h.querySelector('.sec-tg'); if (t) { t.textContent = hide ? '▸ Expand' : '▾ Collapse'; t.title = (hide ? 'Show ' : 'Hide ') + x.title; }
+    const a = x.h.querySelector('.sec-caret'); if (a) a.textContent = hide ? '▸' : '▾';
   };
   const setHidden = (x, hide) => { if (x.det) x.det.open = !hide; else { if (hide) collapsed.add(x.title); else collapsed.delete(x.title); apply(x); } };
   secs.forEach((x) => {
     x.c.id = x.c.id || x.id; x.c.classList.add('sec-card');
     if (x.h) {
       x.h.classList.add('sec-h');
-      x.h.insertAdjacentHTML('beforeend', '<button type="button" class="link sec-tg no-print"></button>');
+      x.h.insertAdjacentHTML('afterbegin', '<span class="sec-caret no-print" aria-hidden="true"></span>');
+      x.h.insertAdjacentHTML('beforeend', '<button type="button" class="secondary sec-tg no-print"></button>');
       x.h.onclick = (e) => { if (e.target.closest('a,input,select')) return; setHidden(x, !collapsed.has(x.title)); };
       apply(x);
     }
@@ -5246,7 +5290,8 @@ function awayBlockedFor(qt) {
   const prev = first === 1 ? `${y - 1}-12` : `${y}-${String(first - 1).padStart(2, '0')}`;
   const second = `${y}-${String(first + 1).padStart(2, '0')}-01`;
   const weeks = quarterWeeks(qt).filter((m) => m < second), by = {};
-  (board.duty || []).forEach((d) => { if (String(d.DateKey).slice(0, 7) === prev) by[String(d.PlayerID)] = weeks; });
+  // Only duty BEFORE the quarter counts: the week of Dec 28 is part of Q1, so it mustn't block itself (Tom 2026-12-02).
+  (board.duty || []).forEach((d) => { if (String(d.DateKey).slice(0, 7) === prev && String(d.DateKey) < qt.start) by[String(d.PlayerID)] = weeks; });
   return { by, weeks, prev: MONTH_LONG[Number(prev.slice(5)) - 1], first: MONTH_LONG[first - 1] };
 }
 const awayCache = {};
