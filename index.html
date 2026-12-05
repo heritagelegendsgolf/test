@@ -598,7 +598,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-05d';
+const APP_VERSION = '2026-12-05e';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -6271,10 +6271,12 @@ function parseSugPaste(text) {
     }
     if (!day) continue;
     let m;
+    // Standby first: SUG calls it "Fun standby" on some days and "Fun group standby" on others
+    // (Dec 16), and the second was read as the main list with 4 spots (Tom 2026-12-05).
+    if (/^fun (group )?standby\b/i.test(seg)) { open('fun', 'standby', seg); continue; }
     if (/^fun group\b/i.test(seg)) { open('fun', 'main', seg); continue; }
-    if (/^fun standby\b/i.test(seg)) { open('fun', 'standby', seg); continue; }
+    if (/^nassau (group )?standby\b/i.test(seg)) { open('nassau', 'standby', seg); continue; }
     if (/^nassau group\b/i.test(seg)) { open('nassau', 'main', seg); continue; }
-    if (/^nassau standby\b/i.test(seg)) { open('nassau', 'standby', seg); continue; }
     // "No tee times needed (3)" is SignUp Genius's Tee Time Duty slot when the club is closed two weeks
     // later (e.g. Dec 11 for Christmas), not a closed day (Tom 2026-12-05): skip it like the other duty lines.
     if (/^no tee times\s*(are\s*)?needed\b/i.test(seg)) { list = null; cur = null; continue; }
