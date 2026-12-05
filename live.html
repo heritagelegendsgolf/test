@@ -330,10 +330,43 @@
 
 <script>
 // ====================== CONFIG ======================
-const CONFIG = {
-  test: { backendUrl: 'https://script.google.com/macros/s/AKfycbzTyDa25NoGyjcB7-3SIr8jnNCgBmzerlqZuNX5jWRZwLcoySdJxKsFURZFjJSjMzQq/exec', key: '&wW3d@j>3£56' },
-  live: { backendUrl: 'https://script.google.com/macros/s/AKfycbwpSXsN89fdgQxJNMkYWAvXiCifqnmXAhTZom0OVFg13oh7oYBrjsxVW38Vl3bDnlLv/exec', key: '&wW3d@j>3£56' },
+// Every copy of SUN uses these same page files. Each page finds its own
+// backend from its web address, so nobody edits this block when copying the
+// pages to another site (for example Tommy Gurganus's standby SUN).
+//   BACKENDS: one set of Apps Script web apps (TEST + LIVE) per copy of SUN.
+//   SITES:    which web address (host name) uses which set. An address that
+//             is not listed uses 'heritage', the original SUN backends.
+// TEST vs LIVE is picked as before: ?env=test or ?env=live in the address
+// wins, otherwise "test" anywhere in the address means TEST.
+const BACKENDS = {
+  heritage: {   // Original SUN (theheritagelegends Google account)
+    test: { backendUrl: 'https://script.google.com/macros/s/AKfycbzTyDa25NoGyjcB7-3SIr8jnNCgBmzerlqZuNX5jWRZwLcoySdJxKsFURZFjJSjMzQq/exec', key: '&wW3d@j>3£56' },
+    live: { backendUrl: 'https://script.google.com/macros/s/AKfycbwoTlfNNHC9D-ulRs-Z77inQ3ItiBLDpYi2HE6RSBMsiqp6FwYevxQyqne1FXoi91-R-g/exec', key: '&wW3d@j>3£56' },
+  },
+  // ===== STANDBY SUN (Tommy Gurganus's own accounts) =====
+  // Paste his two web app URLs (Deploy > Manage deployments > Web app URL)
+  // in place of PASTE_..., keeping the quotes. Keep the key unless his
+  // Script Properties use a different SECRET_KEY. Until a URL is pasted, his
+  // site falls back to the original backend above for that environment.
+  standby: {
+    test: { backendUrl: 'PASTE_STANDBY_TEST_URL', key: '&wW3d@j>3£56' },
+    live: { backendUrl: 'PASTE_STANDBY_LIVE_URL', key: '&wW3d@j>3£56' },
+  },
 };
+const SITES = [
+  { host: 'heritagelegendsgolf.github.io', backends: 'heritage' },
+  // ===== STANDBY SUN site: replace paste_standby_github_name with his GitHub
+  // account or organization name, e.g. 'tommyg.github.io' (lower case). =====
+  { host: 'paste_standby_github_name.github.io', backends: 'standby' },
+];
+const SITE = SITES.find((s) => s.host === String(location.hostname || '').toLowerCase()) || { backends: 'heritage' };
+const CONFIG = {};
+['test', 'live'].forEach((e) => {
+  const c = (BACKENDS[SITE.backends] || {})[e];
+  CONFIG[e] = (c && c.backendUrl && !c.backendUrl.startsWith('PASTE_')) ? c : BACKENDS.heritage[e];
+});
+// ' STANDBY' in the footer when this page is talking to a standby backend.
+function backendTag() { return CFG !== BACKENDS.heritage[ENV] ? ' ' + String(SITE.backends).toUpperCase() : ''; }
 const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
@@ -1312,7 +1345,7 @@ const EMBEDDED_SNAPSHOT = {
 //   index.html and live.html =====
 // Bumped by hand every time this file changes — see the matching constant in
 // index.html and Code.gs.
-const LIVE_VERSION = '2026-10-06a';
+const LIVE_VERSION = '2026-12-01a';
 document.getElementById('envBadge').innerHTML = `${ENV.toUpperCase()}<div style="font-size:11px; opacity:0.75;" id="liveVersionBadge">Page: ${LIVE_VERSION} • Backend: …</div>`;
 async function loadVersionBadge() {
   const el = document.getElementById('liveVersionBadge');
