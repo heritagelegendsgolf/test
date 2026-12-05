@@ -598,7 +598,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-05a';
+const APP_VERSION = '2026-12-05b';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -6840,6 +6840,26 @@ function emSimpleHtml() {
     ${emHeadHtml(type, title, key, String(st[key]).toUpperCase() === 'TRUE')}
     <div class="em-panel" data-em-panel="${type}" ${emOpen[type] ? '' : 'hidden'}><p class="hint">${desc}</p><p class="hint">${when || 'Sent right away when it happens, from the Legends email'} (${escapeHtml(st.AdminEmail || 'no address set')}).</p></div>
   </div>`).join('');
+}
+// Every email preview shows the trial banner too, as the real email will (Tom 2026-12-05).
+// Watches for any .preview-box and adds the banner under its To/Subject lines.
+function addTrialBanner(box) {
+  if (!box || box.querySelector('.trial-banner') || !board || !board.settings) return;
+  const st = board.settings, text = String(st.PreLiveBannerText || '').trim();
+  if (String(st.PreLiveBannerOn).toUpperCase() !== 'TRUE' || !text) return;
+  const div = document.createElement('div');
+  div.className = 'trial-banner';
+  div.style.cssText = 'background:#fff3cd;border:2px solid #d9a400;padding:10px 12px;margin:10px 0 14px;font-family:Arial,sans-serif;font-size:14px;font-weight:bold;white-space:pre-line;color:#222;';
+  div.textContent = text;
+  const after = box.querySelector(':scope > hr') || box.querySelector(':scope > .hint');
+  if (after) after.after(div); else box.prepend(div);
+}
+if (typeof MutationObserver !== 'undefined') {
+  new MutationObserver((muts) => muts.forEach((m) => m.addedNodes.forEach((n) => {
+    if (n.nodeType !== 1) return;
+    if (n.classList.contains('preview-box')) addTrialBanner(n);
+    n.querySelectorAll && n.querySelectorAll('.preview-box').forEach(addTrialBanner);
+  }))).observe(document.documentElement, { childList: true, subtree: true });
 }
 // Trial banner (Tom 2026-12-05): a note at the top of every SUN email until SUN goes live.
 function emTrialHtml() {
