@@ -598,7 +598,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-05b';
+const APP_VERSION = '2026-12-05d';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -1192,7 +1192,7 @@ async function renderRoster() {
       <div class="roster-head">
         <div><h2 style="margin:0;">Heritage Legends Roster</h2>
           <div class="hint">${rosterData.length} active Legends · as of ${DOW_LONG[today.getUTCDay()]}, ${MON[today.getUTCMonth()]} ${today.getUTCDate()}, ${today.getUTCFullYear()}</div></div>
-        <div class="row no-print"><input type="text" id="rosterSearch" placeholder="Search names" value="${escapeHtml(rosterQuery)}" style="max-width:200px;"><button class="secondary" id="rosterPrint">🖨️ Print</button><button class="secondary" id="rosterVcf" title="Download every Legend as a contacts file">📇 Save to my contacts</button><button class="secondary" id="rosterCsv" title="A spreadsheet file for Outlook or Excel">CSV</button></div>
+        <div class="row no-print"><input type="text" id="rosterSearch" placeholder="Search names" value="${escapeHtml(rosterQuery)}" style="max-width:200px;"><button class="secondary" id="rosterPrint">🖨️ Print</button><button class="secondary" id="rosterCsv" title="A spreadsheet file for Outlook or Excel">CSV</button></div>
       </div>
       <div id="rosterExportHelp" class="hint no-print" hidden></div>
       <div class="tbl-wrap roster-wrap"><table class="ad roster-tbl"><thead><tr><th>Name</th><th>Email</th><th>Home</th><th>Mobile</th><th>Emergency contact</th><th>Emergency phone</th></tr></thead>
@@ -1214,7 +1214,8 @@ async function renderRoster() {
   // email), which iPhone, Android, Google Contacts and Outlook all import. Built here from
   // the roster this member is already allowed to see; nothing new comes from the server.
   const help = document.getElementById('rosterExportHelp');
-  document.getElementById('rosterVcf').onclick = () => {
+  // (Tom 2026-12-05: "Save to my contacts" button removed; only the CSV download stays.)
+  if (document.getElementById('rosterVcf')) document.getElementById('rosterVcf').onclick = () => {
     downloadText('Heritage Legends contacts.vcf', 'text/vcard', rosterVcard(rosterData));
     help.hidden = false;
     help.innerHTML = `<b>Downloaded ${rosterData.length} contacts.</b> <b>iPhone/iPad:</b> tap the downloaded file, then <b>Add All Contacts</b>. <b>Android:</b> open the file from Downloads and choose Contacts. <b>Google Contacts</b> (contacts.google.com): <b>Import</b> › select the file. <b>Outlook:</b> use the CSV button instead and import it under People. If you import again later, you may get duplicates: most contacts apps have a <b>Merge duplicates</b> option.`;
@@ -6274,6 +6275,9 @@ function parseSugPaste(text) {
     if (/^fun standby\b/i.test(seg)) { open('fun', 'standby', seg); continue; }
     if (/^nassau group\b/i.test(seg)) { open('nassau', 'main', seg); continue; }
     if (/^nassau standby\b/i.test(seg)) { open('nassau', 'standby', seg); continue; }
+    // "No tee times needed (3)" is SignUp Genius's Tee Time Duty slot when the club is closed two weeks
+    // later (e.g. Dec 11 for Christmas), not a closed day (Tom 2026-12-05): skip it like the other duty lines.
+    if (/^no tee times\s*(are\s*)?needed\b/i.test(seg)) { list = null; cur = null; continue; }
     if (/^no tee times\b/i.test(seg)) { day.closed = seg.replace(/^no tee times\s*[-–:]?\s*/i, '').trim() || 'No tee times'; list = null; cur = null; continue; }
     if (/^(request in-person|phone-in|no need to make tee times)/i.test(seg)) { list = null; cur = null; continue; }
     if (/©|all rights reserved|privacy policy|terms of service|submit and sign up|signupgenius/i.test(seg)) break; // page footer: nothing more to read
