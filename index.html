@@ -598,7 +598,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-05f';
+const APP_VERSION = '2026-12-06a';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -1192,7 +1192,7 @@ async function renderRoster() {
       <div class="roster-head">
         <div><h2 style="margin:0;">Heritage Legends Roster</h2>
           <div class="hint">${rosterData.length} active Legends · as of ${DOW_LONG[today.getUTCDay()]}, ${MON[today.getUTCMonth()]} ${today.getUTCDate()}, ${today.getUTCFullYear()}</div></div>
-        <div class="row no-print"><input type="text" id="rosterSearch" placeholder="Search names" value="${escapeHtml(rosterQuery)}" style="max-width:200px;"><button class="secondary" id="rosterPrint">🖨️ Print</button><button class="secondary" id="rosterCsv" title="A spreadsheet file for Outlook or Excel">CSV</button></div>
+        <div class="row no-print"><input type="text" id="rosterSearch" placeholder="Search names" value="${escapeHtml(rosterQuery)}" style="max-width:200px;"><button class="secondary" id="rosterPrint">🖨️ Print</button></div>
       </div>
       <div id="rosterExportHelp" class="hint no-print" hidden></div>
       <div class="tbl-wrap roster-wrap"><table class="ad roster-tbl"><thead><tr><th>Name</th><th>Email</th><th>Home</th><th>Mobile</th><th>Emergency contact</th><th>Emergency phone</th></tr></thead>
@@ -1220,7 +1220,8 @@ async function renderRoster() {
     help.hidden = false;
     help.innerHTML = `<b>Downloaded ${rosterData.length} contacts.</b> <b>iPhone/iPad:</b> tap the downloaded file, then <b>Add All Contacts</b>. <b>Android:</b> open the file from Downloads and choose Contacts. <b>Google Contacts</b> (contacts.google.com): <b>Import</b> › select the file. <b>Outlook:</b> use the CSV button instead and import it under People. If you import again later, you may get duplicates: most contacts apps have a <b>Merge duplicates</b> option.`;
   };
-  document.getElementById('rosterCsv').onclick = () => {
+  // (Tom 2026-12-06: the CSV button is removed too; the roster has only Print.)
+  if (document.getElementById('rosterCsv')) document.getElementById('rosterCsv').onclick = () => {
     downloadText('Heritage Legends contacts.csv', 'text/csv', rosterCsv(rosterData));
     help.hidden = false;
     help.innerHTML = `<b>Downloaded ${rosterData.length} contacts as a spreadsheet (CSV).</b> Outlook: People › Manage contacts › Import contacts › select the file. It also opens in Excel.`;
@@ -3065,11 +3066,11 @@ function renderFiles() {
         <div class="file-mid"><div class="file-title">${escapeHtml(f.Title)}${String(f.Hidden).toUpperCase() === 'TRUE' ? ' <span class="hint">(hidden from members)</span>' : ''}</div>
           ${f.Description ? `<div class="hint">${escapeHtml(f.Description)}</div>` : ''}
           <div class="file-meta">${escapeHtml(f.FileName)} · ${fileSize(f.Size)}${f.UploadedAt ? ` · updated ${escapeHtml(dateShort(String(f.UploadedAt).slice(0, 10)))}` : ''}</div></div>
-        <div class="file-actions"><button class="secondary" data-file-open="${escapeHtml(f.FileID)}">Open</button><button class="link" data-file-dl="${escapeHtml(f.FileID)}">Download</button></div>
+        <div class="file-actions">${fileViewable(f) ? `<button class="secondary" data-file-open="${escapeHtml(f.FileID)}">Open</button><button class="link" data-file-dl="${escapeHtml(f.FileID)}">Download</button>` : `<button class="secondary" style="visibility:hidden;" tabindex="-1" aria-hidden="true">Open</button><button class="link" data-file-dl="${escapeHtml(f.FileID)}">Download</button>`}</div>
       </div>`).join('')}`).join('')
     : '<p class="hint">No files have been added yet.</p>';
   el.innerHTML = `<div class="card"><h2>Related Files</h2>
-      <p class="hint">Legends documents, photos and schedules. Click <b>Open</b> to view a file or <b>Download</b> to save it. These are only available to signed-in Legends.</p>
+      <p class="hint">Legends documents, photos and schedules. Click <b>Open</b> to view a file or <b>Download</b> to save it (Word and Excel files have only Download). These are only available to signed-in Legends.</p>
       ${list}<div id="filesStatus" class="status"></div></div>
     ${canManageFiles() ? filesAdminHtml() : ''}`;
   el.querySelectorAll('[data-file-open]').forEach((b) => b.onclick = () => openFile(b.dataset.fileOpen, false));
@@ -3077,6 +3078,12 @@ function renderFiles() {
   el.querySelectorAll('[data-open-photo]').forEach((img) => img.onclick = () => openFile(img.dataset.openPhoto, false));
   fillPhotos(el);
   if (canManageFiles()) wireFilesAdmin(el);
+}
+// Files a browser can show itself (Tom 2026-12-06): PDFs, photos, plain text and videos get
+// Open + Download; Word, Excel, PowerPoint and the rest get only Download, since Open just downloaded them.
+function fileViewable(f) {
+  const m = String(f.MimeType || ''), n = String(f.FileName || '');
+  return /pdf|^image\/|^text\/plain|^video\//.test(m) || /\.(pdf|jpe?g|png|gif|webp|txt|mp4|m4v|mov|webm)$/i.test(n);
 }
 async function openFile(id, download) {
   const f = (board.files || []).find((x) => x.FileID === id);
