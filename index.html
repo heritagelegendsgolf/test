@@ -528,6 +528,7 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
           <button type="button" class="subtab-btn" data-group="info" data-asub="sugimport" hidden>SignUp Genius import</button>
           <button type="button" class="subtab-btn" data-group="info" data-asub="activity" hidden>Activity</button>
           <button type="button" class="subtab-btn" data-group="pairings" data-asub="pairnassau" hidden>Nassau</button>
+          <button type="button" class="subtab-btn" data-group="pairings" data-asub="larrysgames" data-limitedonly="1" hidden>Larry's Games</button>
           <button type="button" class="subtab-btn" data-group="pairings" data-asub="pairfun" hidden>Fun Group</button>
           <button type="button" class="subtab-btn" data-group="pairings" data-asub="noshows" hidden>No-shows</button>
         </div>
@@ -598,7 +599,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-06b';
+const APP_VERSION = '2026-12-08a';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -1594,9 +1595,11 @@ function tournMyKinds() {
   if (!amLimited()) return Object.keys(TOURN_KINDS);
   return adminSession.role.slice(6).split(',').filter((k) => k.indexOf('tourn') === 0).map((k) => k.slice(5)).filter((k) => TOURN_KINDS[k]);
 }
-const LIMITED_PAGE_NAMES = { duty: 'Setup › Tee Time Duty', days: 'Setup › First Tee Time', events: 'Setup › Events', tournten: 'Setup › Tournaments: Ten Dollar', tournfive: 'Setup › Tournaments: Five Dollar', tournannual: 'Setup › Tournaments: Annual', handicaps: 'Info › Handicaps', pairnassau: 'Pairings › Nassau', pairfun: 'Pairings › Fun Group', noshows: 'Pairings › No-shows', files: 'Related Files (add, change, hide, remove)' };
+const LIMITED_PAGE_NAMES = { duty: 'Setup › Tee Time Duty', days: 'Setup › First Tee Time', events: 'Setup › Events', tournten: 'Setup › Tournaments: Ten Dollar', tournfive: 'Setup › Tournaments: Five Dollar', tournannual: 'Setup › Tournaments: Annual', handicaps: 'Info › Handicaps', pairnassau: 'Pairings › Nassau', larrysgames: 'Pairings › Larry\'s Games', pairfun: 'Pairings › Fun Group', noshows: 'Pairings › No-shows', files: 'Related Files (add, change, hide, remove)' };
 // The limited rights that are Admin pages (Related Files is a members' tab, Tom 2026-11-27).
-function adminNavPages() { return limitedPages().filter((k) => k !== 'files'); }
+// Larry's Games (Tom 2026-12-08) is its own page only for limited admins without the whole Nassau page;
+// everyone else has the same Larry's Game box at the bottom of Pairings › Nassau.
+function adminNavPages() { const p = limitedPages(); return p.filter((k) => k !== 'files' && !(k === 'larrysgames' && p.indexOf('pairnassau') !== -1)); }
 // Full admins, and limited admins given Related Files, manage the files.
 function canManageFiles() { return amAdmin() || (amLimited() && limitedPages().indexOf('files') !== -1); }
 function amViewOnly() { return !!adminSession && adminSession.role === 'View'; }
@@ -2290,6 +2293,7 @@ function renderSignups() {
   const views = [['calendar', 'Calendar view'], ['date', 'List by date'], ['person', 'List by person']];
   const controls = `
     <p class="signup-restroom">Restroom Passcode - 0918</p>
+    ${board.viewer && board.viewer.signupBlock ? `<p class="status error" style="margin:6px 0;">You're listed as ${board.viewer.signupBlock === 'medical' ? 'on medical leave' : 'a guest'}, so you can look at the sign-ups but can't sign up. Ask an admin if this should change.</p>` : ''}
     <div class="ts-section-title-row no-print"><h2 class="ts-section-title">Upcoming Dates <span>next 2 weeks</span></h2>
       <button class="ts-print-btn" id="schedPrint">🖨️ Print</button></div>
     <div class="ts-duty-sort no-print">${views.map(([v, l]) => `<button class="ts-duty-sort-btn ${schedView === v ? 'active' : ''}" data-sched-view="${v}">${l}</button>`).join('')}</div>
@@ -3383,13 +3387,14 @@ function showAdminSub(sub) {
     const inGroup = adminNavPages().find((k) => { const x = document.querySelector(`#adminSubtabs [data-asub="${k}"]`); return x && btn0 && x.dataset.group === btn0.dataset.group; });
     sub = inGroup || adminNavPages()[0] || 'filesonly';
   }
+  if (sub === 'larrysgames' && !amLimited()) sub = 'pairnassau';
   if (sub !== adminSub) { tournAdm.rows = null; tournAdm.fmt = null; } // Tournaments lists start fresh each visit
   adminSub = sub;
   setTimeout(() => adminPresencePing(), 0);
   const btn = document.querySelector(`#adminSubtabs [data-asub="${sub}"]`);
   const group = btn ? btn.dataset.group : 'setup';
   document.querySelectorAll('#adminGroups [data-agroup]').forEach((x) => x.classList.toggle('active', x.dataset.agroup === group));
-  document.querySelectorAll('#adminSubtabs [data-asub]').forEach((x) => { x.hidden = x.dataset.group !== group || (amLimited() && adminNavPages().indexOf(x.dataset.asub) === -1); x.classList.toggle('active', x.dataset.asub === sub); });
+  document.querySelectorAll('#adminSubtabs [data-asub]').forEach((x) => { x.hidden = x.dataset.group !== group || (amLimited() && adminNavPages().indexOf(x.dataset.asub) === -1) || (!!x.dataset.limitedonly && !amLimited()); x.classList.toggle('active', x.dataset.asub === sub); });
   document.querySelectorAll('#adminGroups [data-agroup]').forEach((x) => {
     x.hidden = amLimited() && !adminNavPages().some((k) => { const b = document.querySelector(`#adminSubtabs [data-asub="${k}"]`); return b && b.dataset.group === x.dataset.agroup; });
   });
@@ -3579,6 +3584,7 @@ function renderAdminSub() {
   if (adminSub === 'news') return renderNewsAdmin(el);
   if (adminSub === 'handicaps') return renderHandicapsAdmin(el);
   if (adminSub === 'pairnassau') return renderPairingsAdmin(el);
+  if (adminSub === 'larrysgames') return renderLarrysGamesAdmin(el);
   if (adminSub === 'pairfun') return renderFunPairAdmin(el);
   if (adminSub === 'noshows') return renderNoShowsAdmin(el);
 }
@@ -3632,6 +3638,7 @@ async function loadPairings(key, action) {
     if (!res.success) { if (!handleAdminRejected(res.error)) showStatus('prStatus', false, cleanError(res.error)); return; }
     pair.view = res.data; pair.edit = pairEditFrom(res.data); adminDirty = false;
     if (adminSub === 'pairnassau') renderPairingsAdmin(el);
+    if (adminSub === 'larrysgames') renderLarrysGamesAdmin(el);
     if (action === 'legendsPairingsMake') showStatus('prStatus', true, 'New pairings made. Check them, then preview and send the email.');
   } catch (e) { showStatus('prStatus', false, 'Could not reach the server — try again.'); }
 }
@@ -3715,6 +3722,18 @@ function renderPairingsAdmin(el) {
   document.getElementById('prWord').onclick = () => pairTablesHtml().then((h) => h && downloadPairWord(h));
   document.getElementById('prExcel').onclick = () => pairTablesHtml().then((h) => h && downloadPairExcel(h));
 }
+// Pairings › Larry's Games: only the Larry's Game box, for a limited admin given just that right (Tom 2026-12-08).
+function renderLarrysGamesAdmin(el) {
+  const days = (board.dates || []).filter((d) => !d.closed);
+  if (!pair.key || !days.some((d) => d.DateKey === pair.key)) pair.key = days.length ? days[0].DateKey : '';
+  if (!pair.key) { el.innerHTML = '<div class="card hint">No upcoming Legends days.</div>'; return; }
+  if (!pair.view || pair.view.dateKey !== pair.key) {
+    el.innerHTML = `<div class="card"><h2>Larry's Game for upcoming days</h2><div class="hint">Loading…</div><div id="prStatus" class="status"></div></div>`;
+    loadPairings(pair.key); return;
+  }
+  el.innerHTML = `<div id="prStatus" class="status"></div>` + (pairGamesCard(pair.view) || '<div class="card hint">No Larry\'s Game list yet.</div>');
+  pairGamesWire();
+}
 // Larry's Game (Tom 2026-11-01): each upcoming play day has a game picked at random from
 // the game list (laGamePicks_ in LegendsApp.gs). Admins force a game or pick a new random one;
 // the day's sign-ups needing Stableford overrides both.
@@ -3753,7 +3772,7 @@ async function pairGameSave(params, okMsg) {
     const keep = adminDirty && pair.edit && pair.view && pair.view.dateKey === res.data.dateKey ? pair.edit : null;
     pair.view = res.data;
     if (keep) { if (res.data.pairings) keep.game = res.data.pairings.game || ''; pair.edit = keep; } else pair.edit = pairEditFrom(res.data);
-    renderPairingsAdmin(document.getElementById('adminContent'));
+    (adminSub === 'larrysgames' ? renderLarrysGamesAdmin : renderPairingsAdmin)(document.getElementById('adminContent'));
     if (keep) markDirty(); // unsaved swaps are still there
     showStatus('prGameStatus', true, okMsg);
   } catch (err) { showStatus('prGameStatus', false, 'Could not reach the server — try again.'); }
@@ -4460,8 +4479,12 @@ async function downloadPairExcel(h) {
 // ---------------- Members ----------------
 let members = [];
 let membersLoaded = false;
-let memTab = 'active'; // Members admin: 'active', 'inactive' or 'rip' Legends
-function memStatus(m) { return m.Deceased === 'TRUE' ? 'rip' : m.Active === 'FALSE' ? 'inactive' : 'active'; }
+let memTab = 'active'; // Members admin: 'active', 'guest', 'medical', 'inactive' or 'rip' Legends
+// Guest and Medical leave (Tom 2026-12-08) are active members (they sign in and sign up) with MemberStatus set.
+function memStatus(m) { return m.Deceased === 'TRUE' ? 'rip' : m.Active === 'FALSE' ? 'inactive' : ['guest', 'medical'].includes(m.MemberStatus) ? m.MemberStatus : 'active'; }
+function memCanSignIn(m) { return ['active', 'guest', 'medical'].includes(memStatus(m)); }
+const MEM_STATUSES = [['active', 'Active'], ['guest', 'Guest'], ['medical', 'Medical Leave'], ['inactive', 'Inactive'], ['rip', 'RIP']];
+const MEM_TAB_LABEL = { active: 'Active Legends', guest: 'Guests', medical: 'Medical Leave', inactive: 'Inactive Legends', rip: 'RIP' };
 function lastFirst(name) { const n = String(name || ''); const i = n.indexOf(','); return i === -1 ? { last: n.trim().split(/\s+/).pop() || '', first: n } : { last: n.slice(0, i).trim(), first: n.slice(i + 1).trim() }; }
 async function loadMembers() {
   try {
@@ -4480,8 +4503,8 @@ function renderMembersAdmin(el) {
   el.innerHTML = `
     <div class="card">
       <h2>Members &amp; sign-in</h2>
-      <div class="seg" id="memTabs" style="margin-bottom:10px;"><button type="button" data-memtab="active" class="${memTab === 'active' ? 'on' : ''}">Active Legends</button><button type="button" data-memtab="inactive" class="${memTab === 'inactive' ? 'on' : ''}">Inactive Legends</button><button type="button" data-memtab="rip" class="${memTab === 'rip' ? 'on' : ''}">RIP</button><button type="button" data-memtab="emergency" class="${memTab === 'emergency' ? 'on' : ''}">Emergency Contacts</button></div>
-      <p class="hint">Every Legend who should be able to sign in needs an email address. The first time they sign in they choose a 4-digit PIN; <b>Reset</b> clears it so they choose a new one (and signs them out everywhere). To move someone, change their <em>Status</em> (Active, Inactive or RIP) and save. Inactive and RIP Legends can no longer sign in and drop off the lists, but their history is kept; the RIP list is in order of the year they died. <b>+ Add member</b> adds a new Legend to the tab you're on; <b>Remove</b> deletes someone from the roster altogether (their past sign-ups keep their name). Members can also update their own email and phones with <b>My info</b> at the top of the page. This is the same roster the tournament uses — team, handicap and tee are not touched here.</p>
+      <div class="seg" id="memTabs" style="margin-bottom:10px;">${MEM_STATUSES.map(([v]) => `<button type="button" data-memtab="${v}" class="${memTab === v ? 'on' : ''}">${MEM_TAB_LABEL[v]}</button>`).join('')}<button type="button" data-memtab="emergency" class="${memTab === 'emergency' ? 'on' : ''}">Emergency Contacts</button></div>
+      <p class="hint">Every Legend who should be able to sign in needs an email address. The first time they sign in they choose a 4-digit PIN; <b>Reset</b> clears it so they choose a new one (and signs them out everywhere). To move someone, change their <em>Status</em> (Active, Guest, Medical Leave, Inactive or RIP) and save. <b>Guests</b> and Legends on <b>Medical Leave</b> can still sign in and look around, but they can't sign up (not even by an admin) and aren't given Tee Time Duty (they go on the duty page's Excused or Medical leave list for you, and come off it when you set them back to Active). Inactive and RIP Legends can no longer sign in and drop off the lists, but their history is kept; the RIP list is in order of the year they died. <b>+ Add member</b> adds a new Legend to the tab you're on; <b>Remove</b> deletes someone from the roster altogether (their past sign-ups keep their name). Members can also update their own email and phones with <b>My info</b> at the top of the page. This is the same roster the tournament uses — team, handicap and tee are not touched here.</p>
       <div class="row" style="margin-bottom:10px;">
         <input type="text" id="memFilter" placeholder="Search names or emails" style="max-width:240px;" value="${escapeHtml(q)}">
         <label class="hint mem-missing-label"><input type="checkbox" id="memMissingOnly" ${missing ? 'checked' : ''}> Only missing email</label>
@@ -4511,7 +4534,8 @@ function renderMembersAdmin(el) {
   document.getElementById('memMissingOnly').onchange = drawMemberRows;
   el.querySelectorAll('[data-memtab]').forEach((b) => b.onclick = () => { memTab = b.dataset.memtab; el.querySelectorAll('[data-memtab]').forEach((x) => x.classList.toggle('on', x === b)); drawMemberRows(); });
   document.getElementById('memAdd').onclick = () => {
-    members.push({ Name: '', Email: '', HomePhone: '', MobilePhone: '', Active: memTab === 'active' ? 'TRUE' : 'FALSE', Deceased: memTab === 'rip' ? 'TRUE' : 'FALSE', DiedYear: '', hasPin: false, _tab: memTab });
+    const live = ['active', 'guest', 'medical'].includes(memTab);
+    members.push({ Name: '', Email: '', HomePhone: '', MobilePhone: '', Active: live ? 'TRUE' : 'FALSE', Deceased: memTab === 'rip' ? 'TRUE' : 'FALSE', MemberStatus: live && memTab !== 'active' ? memTab : '', DiedYear: '', hasPin: false, _tab: memTab });
     document.getElementById('memFilter').value = '';
     document.getElementById('memMissingOnly').checked = false;
     drawMemberRows(); markDirty();
@@ -4539,14 +4563,14 @@ function drawMemberRows() {
   document.getElementById('memHead').innerHTML = `<tr><th style="width:19%">Name (Last, First)</th>${rip ? '<th style="width:8%">Year died</th>' : ''}<th style="width:21%">Email</th><th style="width:12%">Home phone</th><th style="width:12%">Mobile phone</th><th>Email list</th><th>Status</th><th>PIN</th><th></th></tr>`;
   const body = document.getElementById('memBody');
   body.innerHTML = rows.map(({ m, idx }) => `
-    <tr class="${memStatus(m) !== 'active' ? 'inactive' : ''}">
+    <tr class="${!memCanSignIn(m) ? 'inactive' : ''}">
       <td><input type="text" data-idx="${idx}" data-f="Name" value="${escapeHtml(m.Name)}" placeholder="Last, First"></td>
       ${rip ? `<td><input type="text" inputmode="numeric" maxlength="4" data-idx="${idx}" data-f="DiedYear" value="${escapeHtml(m.DiedYear || '')}" placeholder="year" style="width:64px;"></td>` : ''}
       <td><input type="email" data-idx="${idx}" data-f="Email" value="${escapeHtml(m.Email)}" placeholder="email" autocapitalize="off"></td>
       <td><input type="tel" data-idx="${idx}" data-f="HomePhone" value="${escapeHtml(m.HomePhone || '')}" placeholder="home"></td>
       <td><input type="tel" data-idx="${idx}" data-f="MobilePhone" value="${escapeHtml(m.MobilePhone || '')}" placeholder="mobile"></td>
       <td><select data-idx="${idx}" data-f="PlayGroup" style="width:auto;"><option value="">—</option>${PLAY_GROUPS.map(([v, t]) => `<option value="${v}" ${(m.PlayGroup || '') === v ? 'selected' : ''}>${t.replace(' Group', '')}</option>`).join('')}</select></td>
-      <td><select data-idx="${idx}" data-status="1" style="width:auto;">${[['active', 'Active'], ['inactive', 'Inactive'], ['rip', 'RIP']].map(([v, t]) => `<option value="${v}" ${memStatus(m) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td><select data-idx="${idx}" data-status="1" style="width:auto;">${MEM_STATUSES.map(([v, t]) => `<option value="${v}" ${memStatus(m) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
       <td>${m.PlayerID === undefined ? '<span class="pin-no">new</span>'
         : m.hasPin ? `<span class="pin-yes">✓ Set</span> <button class="link danger" data-reset="${idx}">Reset</button>`
         : '<span class="pin-no">Not set yet</span>'}</td>
@@ -4558,9 +4582,11 @@ function drawMemberRows() {
   body.querySelectorAll('[data-status]').forEach((el) => el.addEventListener('change', () => {
     const m = members[Number(el.dataset.idx)];
     if (!m._tab) m._tab = memTab; // stays on this tab until saved
-    m.Active = el.value === 'active' ? 'TRUE' : 'FALSE';
+    const live = ['active', 'guest', 'medical'].includes(el.value);
+    m.Active = live ? 'TRUE' : 'FALSE';
     m.Deceased = el.value === 'rip' ? 'TRUE' : 'FALSE';
-    el.closest('tr').classList.toggle('inactive', el.value !== 'active');
+    m.MemberStatus = el.value === 'guest' || el.value === 'medical' ? el.value : '';
+    el.closest('tr').classList.toggle('inactive', !live);
     markDirty();
   }));
   body.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', () => resetPin(Number(b.dataset.reset))));
@@ -4573,9 +4599,8 @@ function drawMemberRows() {
   }));
   const saved = members.filter((m) => m.PlayerID !== undefined && !m._remove);
   const active = saved.filter((m) => memStatus(m) === 'active');
-  const n = { active: active.length, inactive: saved.filter((m) => memStatus(m) === 'inactive').length, rip: saved.filter((m) => memStatus(m) === 'rip').length };
-  const label = { active: 'Active Legends', inactive: 'Inactive Legends', rip: 'RIP' };
-  document.querySelectorAll('[data-memtab]').forEach((b) => { if (label[b.dataset.memtab]) b.textContent = `${label[b.dataset.memtab]} (${n[b.dataset.memtab]})`; });
+  const n = {}; MEM_STATUSES.forEach(([v]) => { n[v] = saved.filter((m) => memStatus(m) === v).length; });
+  document.querySelectorAll('[data-memtab]').forEach((b) => { if (MEM_TAB_LABEL[b.dataset.memtab]) b.textContent = `${MEM_TAB_LABEL[b.dataset.memtab]} (${n[b.dataset.memtab]})`; });
   document.getElementById('memAdd').hidden = false;
   document.querySelectorAll('.mem-missing-label').forEach((l) => { l.lastChild.textContent = ' Only missing email'; });
   const removing = members.filter((m) => m._remove).length;
@@ -4600,7 +4625,7 @@ function tidyEmergency(text) {
 // Emergency Contacts tab: active Legends with who to call. "Only missing" shows those with none.
 function drawEmergencyRows(q, missingOnly) {
   const rows = members.map((m, idx) => ({ m, idx }))
-    .filter(({ m }) => m.PlayerID !== undefined && !m._remove && memStatus(m) === 'active')
+    .filter(({ m }) => m.PlayerID !== undefined && !m._remove && memCanSignIn(m))
     .filter(({ m }) => !q || String(m.Name).toLowerCase().includes(q) || String(m.EmergencyContact || '').toLowerCase().includes(q))
     .filter(({ m }) => !missingOnly || !String(m.EmergencyContact || '').trim())
     .sort((a, b) => String(a.m.Name).localeCompare(String(b.m.Name)));
@@ -4615,12 +4640,12 @@ function drawEmergencyRows(q, missingOnly) {
     el.addEventListener('input', () => { members[Number(el.dataset.idx)].EmergencyContact = el.value; markDirty(); });
     el.addEventListener('change', () => { el.value = tidyEmergency(el.value); members[Number(el.dataset.idx)].EmergencyContact = el.value; });
   });
-  const active = members.filter((m) => m.PlayerID !== undefined && !m._remove && memStatus(m) === 'active');
+  const active = members.filter((m) => m.PlayerID !== undefined && !m._remove && memCanSignIn(m));
   const have = active.filter((m) => String(m.EmergencyContact || '').trim()).length;
-  document.getElementById('memCounts').textContent = `${have} of ${active.length} active Legends have an emergency contact`;
+  document.getElementById('memCounts').textContent = `${have} of ${active.length} active Legends, guests and Legends on medical leave have an emergency contact`;
   document.getElementById('memAdd').hidden = true;
-  const saved = members.filter((m) => m.PlayerID !== undefined && !m._remove), label = { active: 'Active Legends', inactive: 'Inactive Legends', rip: 'RIP' };
-  document.querySelectorAll('[data-memtab]').forEach((b) => { if (label[b.dataset.memtab]) b.textContent = `${label[b.dataset.memtab]} (${saved.filter((m) => memStatus(m) === b.dataset.memtab).length})`; });
+  const saved = members.filter((m) => m.PlayerID !== undefined && !m._remove);
+  document.querySelectorAll('[data-memtab]').forEach((b) => { if (MEM_TAB_LABEL[b.dataset.memtab]) b.textContent = `${MEM_TAB_LABEL[b.dataset.memtab]} (${saved.filter((m) => memStatus(m) === b.dataset.memtab).length})`; });
   document.querySelectorAll('.mem-missing-label').forEach((l) => { l.lastChild.textContent = ' Only missing emergency contact'; });
 }
 async function saveMembers() {
@@ -4633,7 +4658,7 @@ async function saveMembers() {
   showStatus('memStatus', true, 'Saving…');
   try {
     const payload = members.filter((m) => !(m._remove && m.PlayerID === undefined)).map((m) => m._remove ? { PlayerID: m.PlayerID, Name: m.Name, Remove: true }
-      : { PlayerID: m.PlayerID, Name: m.Name, Email: m.Email, HomePhone: m.HomePhone || '', MobilePhone: m.MobilePhone || '', Active: m.Active, Deceased: m.Deceased === 'TRUE' ? 'TRUE' : 'FALSE', DiedYear: String(m.DiedYear || '').trim(), EmergencyContact: String(m.EmergencyContact || '').trim(), PlayGroup: m.PlayGroup || '' });
+      : { PlayerID: m.PlayerID, Name: m.Name, Email: m.Email, HomePhone: m.HomePhone || '', MobilePhone: m.MobilePhone || '', Active: m.Active, Deceased: m.Deceased === 'TRUE' ? 'TRUE' : 'FALSE', MemberStatus: m.Active !== 'FALSE' && m.Deceased !== 'TRUE' ? (m.MemberStatus || '') : '', DiedYear: String(m.DiedYear || '').trim(), EmergencyContact: String(m.EmergencyContact || '').trim(), PlayGroup: m.PlayGroup || '' });
     const res = await apiPost('saveMembers', { members: JSON.stringify(payload) });
     if (!res.success) { if (!handleAdminRejected(res.error)) showStatus('memStatus', false, res.error); return; }
     members = res.data;
