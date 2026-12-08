@@ -598,7 +598,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-06a';
+const APP_VERSION = '2026-12-06b';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -5220,7 +5220,7 @@ function dutySetupHtml(importHtml) {
       <h2>Quarter assignments</h2>
       <div class="seg" id="dqTabs" style="margin-bottom:10px;">${tab('gen', 'Generate Assignments')}${tab('imp', 'Import Assignments')}${tab('del', 'Delete Assignments')}</div>
       <div data-dqpane="gen" ${dutyFillTab === 'gen' ? '' : 'hidden'}>
-        <p class="hint"><b>Generate assignments</b> fills a whole quarter in the table above using the lists below: each week three people in person (from ${escapeHtml(dateShortY(noPhoneFrom()))}; before then two in person and one phone-in, plus a third in person for a heavy-demand day). Excused people, HGC non-members and anyone on medical leave aren't given duty. Everyone eligible gets one week, never one of their <b>away weeks</b> (above); the people left over sit out, starting with those who have sat out least, so nobody sits out twice until everyone else has. Anyone who had no duty in the quarter before (and isn't away) is put in a week of this quarter's first month, so nobody goes more than three months without duty. Change anything you like (or use Swap weeks), then click <b>Save duty</b>. Nothing is saved until then.</p>
+        <p class="hint"><b>Generate assignments</b> fills a whole quarter in the table above using the lists below: each week three people in person${board.today < noPhoneFrom() ? ` (from ${escapeHtml(dateShortY(noPhoneFrom()))}; before then two in person and one phone-in, plus a third in person for a heavy-demand day)` : ''}. Excused people, HGC non-members and anyone on medical leave aren't given duty. Everyone eligible gets one week, never one of their <b>away weeks</b> (above); the people left over sit out, starting with those who have sat out least, so nobody sits out twice until everyone else has. Anyone who had no duty in the quarter before (and isn't away) is put in a week of this quarter's first month, so nobody goes more than three months without duty. Change anything you like (or use Swap weeks), then click <b>Save duty</b>. Nothing is saved until then.</p>
         <div class="row"><label class="hint">Quarter <select id="dqPick">${qOptions}</select></label><button class="primary" id="dqGen">Generate assignments</button></div>
       </div>
       <div data-dqpane="imp" ${dutyFillTab === 'imp' ? '' : 'hidden'}>${importHtml}</div>
