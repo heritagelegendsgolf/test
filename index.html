@@ -160,6 +160,12 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
   .roster-head { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px; margin-bottom:6px; }
   .roster-card table.roster-tbl td, .roster-card table.roster-tbl th { white-space:nowrap; padding:5px 10px; }
   .roster-card table.roster-tbl td a { color:inherit; }
+  .roster-card table.roster-tbl td a.roster-name, .cm-card a.roster-name { color: var(--green-dark, #1e5b3a); text-decoration: underline dotted; text-underline-offset: 3px; }
+  .roster-card a.roster-name:hover, .cm-card a.roster-name:hover { text-decoration: underline; }
+  .contact-card .cc-row { display:flex; gap:10px; padding:6px 0; border-bottom:1px solid var(--border); }
+  .contact-card .cc-l { flex:0 0 120px; color: var(--muted); font-size:.9rem; }
+  .cm-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 14px; }
+  .cm-card .cm-person { padding: 3px 0; }
   @media print {
     .roster-card table.roster-tbl { font-size: 9px; width: 100%; }
     .roster-card table.roster-tbl td, .roster-card table.roster-tbl th { padding: 2px 4px; }
@@ -199,6 +205,9 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
   .snap-cal-c .snap-row, .snap-cal-c .snap-text, .snap-cal-c .duty-cell { box-sizing:border-box; }
   .snap-cal-c .snap-row { align-content:flex-start; margin:3px 0; }
   .snap-cal-c .snap-row.snap-mine { background:#e8f3ea; border-left:4px solid var(--green-dark); border-radius:6px; padding-left:6px; margin:3px 0; }
+  .snap-list .snap-row { padding:8px 4px; }
+  .snap-list .snap-row.snap-mine { background:#e8f3ea; border-left:4px solid var(--green-dark); border-radius:6px; padding-left:8px; }
+  .snap-desc { white-space:pre-line; margin-top:3px; color:#4d4c42; }
   tr.adm-new td { background:#fff6d6; } tr.adm-new td:first-child { box-shadow:inset 4px 0 0 var(--gold); }
   .snap-key { margin:6px 0 4px; display:flex; align-items:center; gap:6px; } .snap-key-box { display:inline-block; width:14px; height:14px; background:#e8f3ea; border-left:4px solid var(--green-dark); border-radius:3px; }
   .snap-cal-c .snap-row .snap-text { flex:1; min-width:0; }
@@ -431,7 +440,7 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
     <button data-tab="signups">Sign-ups</button>
     <button data-tab="duty">Tee Time Duty</button>
     <button data-tab="events">Events</button>
-    <button data-tab="roster">Roster</button>
+    <button data-tab="roster">Membership</button>
     <button data-tab="handicaps">Handicaps</button>
     <button data-tab="files">Related Files</button>
     <button data-tab="tournament">Tournaments</button>
@@ -599,7 +608,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-08a';
+const APP_VERSION = '2026-12-12a';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -982,7 +991,7 @@ async function openMyInfo(askGroup) {
   } catch (e) { box.hidden = true; toast('Could not reach the server — try again.', true); return; }
   box.innerHTML = `<div class="card" style="max-width:420px;width:100%;">
       <h2 style="margin-top:0;">My info</h2>
-      <p class="hint">Keep these up to date so the Legends can reach you, and so we know who to call if something happens on the course. Your email is also how you sign in. These are shown to the other Legends on the <b>Roster</b> tab, so the group can reach you (your PIN never is).</p>
+      <p class="hint">Keep these up to date so the Legends can reach you, and so we know who to call if something happens on the course. Your email is also how you sign in. These are shown to the other Legends on <b>Membership › Roster</b>, so the group can reach you (your PIN never is).</p>
       <div id="miGroupBox" style="margin-bottom:10px;${askGroup ? 'border:2px solid var(--green-dark);border-radius:8px;padding:8px;' : ''}">
         <label style="display:block;"><b>Which Legends email list would you like to be on: the Fun Group, the Nassau Group or both?</b></label>
         <div class="row" style="gap:14px;flex-wrap:wrap;">${PLAY_GROUPS.map(([v, t]) => `<label style="display:flex;align-items:center;gap:4px;font-weight:normal;"><input type="radio" name="miGroup" value="${v}" ${String(c.PlayGroup || '') === v ? 'checked' : ''} style="width:auto;"> ${t}</label>`).join('')}</div>
@@ -991,6 +1000,8 @@ async function openMyInfo(askGroup) {
       <label>Email</label><input type="email" id="miEmail" value="${escapeHtml(c.Email)}" autocapitalize="off">
       <label style="margin-top:8px;display:block;">Mobile phone</label><input type="tel" id="miMobile" value="${escapeHtml(c.MobilePhone)}">
       <label style="margin-top:8px;display:block;">Home phone</label><input type="tel" id="miHome" value="${escapeHtml(c.HomePhone)}">
+      <label style="margin-top:8px;display:block;">Home address</label><input type="text" id="miAddress" maxlength="120" placeholder="Street" value="${escapeHtml((c.Address || {}).Address || '')}">
+      <div class="row" style="gap:6px;margin-top:4px;flex-wrap:nowrap;"><input type="text" id="miCity" maxlength="60" placeholder="City" value="${escapeHtml((c.Address || {}).City || '')}" style="flex:2;min-width:0;"><input type="text" id="miState" maxlength="2" placeholder="ST" value="${escapeHtml((c.Address || {}).State || '')}" style="flex:0 0 52px;text-transform:uppercase;"><input type="text" id="miZip" maxlength="10" inputmode="numeric" placeholder="ZIP" value="${escapeHtml((c.Address || {}).Zip || '')}" style="flex:0 0 84px;"></div>
       ${emergencyBoxesHtml(c.EmergencyContact)}
       <label style="margin-top:8px;display:block;">Preferred tees</label><select id="miTee" style="width:auto;"><option value="">Not chosen${c.UsualTee ? ` (you usually play ${escapeHtml(c.UsualTee)})` : ''}</option>${HCP_TEES.map((t) => `<option ${t.tee === c.PreferredTee ? 'selected' : ''}>${t.tee}</option>`).join('')}</select>
       <div class="hint">New sign-ups start on these tees (you can still pick others for a day), and the Handicaps tab uses them for your course handicap.</div>
@@ -1011,7 +1022,8 @@ async function openMyInfo(askGroup) {
     const ecVal = ec.text;
     const btn = document.getElementById('miSave'); btn.disabled = true;
     try {
-      const res = await apiPost('memberSaveContact', { email, homePhone: document.getElementById('miHome').value.trim(), mobilePhone: document.getElementById('miMobile').value.trim(), emergencyContact: ecVal, preferredTee: document.getElementById('miTee').value, playGroup: grp });
+      const res = await apiPost('memberSaveContact', { email, homePhone: document.getElementById('miHome').value.trim(), mobilePhone: document.getElementById('miMobile').value.trim(), emergencyContact: ecVal, preferredTee: document.getElementById('miTee').value, playGroup: grp,
+        address: JSON.stringify({ Address: document.getElementById('miAddress').value.trim(), City: document.getElementById('miCity').value.trim(), State: document.getElementById('miState').value.trim().toUpperCase(), Zip: document.getElementById('miZip').value.trim() }) });
       if (!res.success) { if (!handleSignedOut(res.error)) showStatus('miStatus', false, cleanError(res.error)); return; }
       saveSession({ token: session.token, member: res.data.member });
       box.hidden = true;
@@ -1019,6 +1031,7 @@ async function openMyInfo(askGroup) {
       membersLoaded = false; // admin list refreshes next time it's opened
       hcpData = null; hcpAdmin = null;
       const meRow = rosterById(session.member.PlayerID); if (meRow) { meRow.PreferredTee = res.data.PreferredTee || ''; meRow.PlayGroup = res.data.PlayGroup || ''; }
+      rosterData = null; // Membership › Roster shows the new details
       if (currentTab !== 'admin') renderCurrent();
     } catch (e) { showStatus('miStatus', false, 'Could not reach the server — try again.'); }
     finally { btn.disabled = false; }
@@ -1175,6 +1188,67 @@ function downloadText(filename, type, text) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
+// ====================== MEMBERSHIP TAB (Tom 2026-12-12) ======================
+// Was the Roster tab. Two views: Roster (every active Legend with address, email, phones and
+// emergency contact; click a name for the full contact card) and Committees (from the
+// Committees tab, first filled from the Roster of Legends spreadsheet's committee tabs).
+let membershipView = 'roster', committeeEdit = null;
+try { membershipView = localStorage.getItem('legends_membership_view') || 'roster'; } catch (e) {}
+function addressLine(r) {
+  const cityLine = [r.City, [r.State, r.Zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [r.Address, cityLine].filter(Boolean).join(', ');
+}
+function mapsLink(r) { const a = addressLine(r); return a ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a) : ''; }
+function telHref(num) { const d = String(num || '').split('/')[0].replace(/[^\d+]/g, ''); return d ? 'tel:' + d : ''; }
+// "Dave (DC) Colt" or "Colt, Dave" -> the roster row it means (null if none or more than one).
+function rosterPersonByName(name, rows) {
+  rows = rows || rosterData || [];
+  const n = String(name || '').trim();
+  if (!n) return null;
+  const exact = rows.filter((r) => String(r.Name).toLowerCase() === n.toLowerCase() || displayName(r.Name).toLowerCase() === n.toLowerCase());
+  if (exact.length === 1) return exact[0];
+  const parts = n.indexOf(',') !== -1 ? [n.slice(n.indexOf(',') + 1), n.slice(0, n.indexOf(','))] : [n.replace(/\s+\S+$/, ''), (n.match(/(\S+)$/) || ['', ''])[1]];
+  const firsts = firstNameCandidates(parts[0]), last = String(parts[1]).trim().toLowerCase();
+  const same = rows.filter((r) => lastFirst(r.Name).last.toLowerCase() === last);
+  if (same.length === 1) return same[0];
+  const hit = same.filter((r) => { const f = lastFirst(r.Name).first.toLowerCase(); return firsts.some((c) => f === c || f.indexOf(c) === 0 || c.indexOf(f) === 0); });
+  return hit.length === 1 ? hit[0] : null;
+}
+function committeesOf(r) {
+  return (board.committees || []).filter((c) => rosterPersonByName(c.Name) === r).map((c) => c.Committee + (c.Role ? ` (${c.Role})` : ''));
+}
+// The full contact for one Legend, in a box over the page.
+function openContactCard(r) {
+  if (!r) return;
+  let box = document.getElementById('contactBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'contactBox';
+    box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:60px 16px;z-index:50;overflow:auto;';
+    document.body.appendChild(box);
+  }
+  const ec = splitEmergency(r.EmergencyContact);
+  const grp = (PLAY_GROUPS.find(([v]) => v === r.PlayGroup) || [])[1] || '';
+  const cm = committeesOf(r);
+  const line = (label, html) => (html ? `<div class="cc-row"><div class="cc-l">${label}</div><div>${html}</div></div>` : '');
+  const phone = (n) => n ? String(n).split('/').map((x) => x.trim()).filter(Boolean).map((x) => `<a href="${telHref(x)}">${escapeHtml(x)}</a>`).join(' / ') : '';
+  box.hidden = false;
+  box.innerHTML = `<div class="card contact-card" style="max-width:440px;width:100%;">
+      <h2 style="margin-top:0;">${escapeHtml(displayName(r.Name))}</h2>
+      ${line('Mobile', phone(r.MobilePhone) + (r.MobilePhone ? ` <a class="hint" href="${telHref(r.MobilePhone).replace('tel:', 'sms:')}">text</a>` : ''))}
+      ${line('Home', phone(r.HomePhone))}
+      ${line('Email', r.Email ? `<a href="mailto:${escapeHtml(r.Email)}">${escapeHtml(r.Email)}</a>` : '')}
+      ${line('Address', addressLine(r) ? `${escapeHtml(r.Address || '')}${r.Address ? '<br>' : ''}${escapeHtml([r.City, [r.State, r.Zip].filter(Boolean).join(' ')].filter(Boolean).join(', '))}<br><a href="${mapsLink(r)}" target="_blank" rel="noopener">Open in Maps</a>` : '')}
+      ${line('Emergency contact', escapeHtml(r.EmergencyContact || ''))}
+      ${line('Email list', escapeHtml(grp))}
+      ${line('Committees', cm.map(escapeHtml).join('<br>'))}
+      ${!r.MobilePhone && !r.HomePhone && !r.Email && !addressLine(r) ? '<p class="hint">No contact details on file yet.</p>' : ''}
+      <div class="row" style="margin-top:12px;"><button class="secondary" id="ccClose">Close</button></div>
+    </div>`;
+  const close = () => { box.hidden = true; box.innerHTML = ''; };
+  document.getElementById('ccClose').onclick = close;
+  box.onclick = (e) => { if (e.target === box) close(); };
+}
 async function renderRoster() {
   const el = document.getElementById('rosterBody');
   if (!rosterData) {
@@ -1188,45 +1262,39 @@ async function renderRoster() {
     } catch (e) { el.innerHTML = '<div class="card status error">Could not reach the server — try again.</div>'; return; }
     finally { rosterLoading = false; }
   }
+  const views = [['roster', 'Roster'], ['committees', 'Committees']];
+  if (!views.some(([v]) => v === membershipView)) membershipView = 'roster';
+  const nav = `<div class="view-btns no-print" style="margin:0 0 10px;">${views.map(([v, t]) => `<button class="subtab-btn ${v === membershipView ? 'active' : ''}" data-mview="${v}">${t}</button>`).join('')}</div>`;
+  if (membershipView === 'committees') renderCommittees(el, nav); else renderRosterList(el, nav);
+  el.querySelectorAll('[data-mview]').forEach((b) => b.onclick = () => { membershipView = b.dataset.mview; committeeEdit = null; try { localStorage.setItem('legends_membership_view', membershipView); } catch (e) {} renderRoster(); });
+}
+function renderRosterList(el, nav) {
   const today = keyDate(board ? board.today : new Date().toISOString().slice(0, 10));
-  el.innerHTML = `<div class="card roster-card">
+  el.innerHTML = `<div class="card roster-card">${nav}
       <div class="roster-head">
         <div><h2 style="margin:0;">Heritage Legends Roster</h2>
-          <div class="hint">${rosterData.length} active Legends · as of ${DOW_LONG[today.getUTCDay()]}, ${MON[today.getUTCMonth()]} ${today.getUTCDate()}, ${today.getUTCFullYear()}</div></div>
-        <div class="row no-print"><input type="text" id="rosterSearch" placeholder="Search names" value="${escapeHtml(rosterQuery)}" style="max-width:200px;"><button class="secondary" id="rosterPrint">🖨️ Print</button></div>
+          <div class="hint">${rosterData.length} active Legends · as of ${DOW_LONG[today.getUTCDay()]}, ${MON[today.getUTCMonth()]} ${today.getUTCDate()}, ${today.getUTCFullYear()}</div>
+          <div class="hint no-print">Click a name to see everything about that Legend in one place.</div></div>
+        <div class="row no-print"><input type="text" id="rosterSearch" placeholder="Search names or towns" value="${escapeHtml(rosterQuery)}" style="max-width:200px;"><button class="secondary" id="rosterPrint">🖨️ Print</button></div>
       </div>
-      <div id="rosterExportHelp" class="hint no-print" hidden></div>
-      <div class="tbl-wrap roster-wrap"><table class="ad roster-tbl"><thead><tr><th>Name</th><th>Email</th><th>Home</th><th>Mobile</th><th>Emergency contact</th><th>Emergency phone</th></tr></thead>
+      <div class="tbl-wrap roster-wrap"><table class="ad roster-tbl"><thead><tr><th>Name</th><th>Address</th><th>Email</th><th>Home</th><th>Mobile</th><th>Emergency contact</th><th>Emergency phone</th></tr></thead>
         <tbody id="rosterRows"></tbody></table></div>
     </div>`;
   const draw = () => {
     const q = rosterQuery.trim().toLowerCase();
-    const rows = rosterData.filter((r) => !q || String(r.Name).toLowerCase().includes(q) || String(r.EmergencyContact).toLowerCase().includes(q));
-    document.getElementById('rosterRows').innerHTML = rows.map((r) => {
+    const rows = rosterData.map((r, i) => ({ r, i })).filter(({ r }) => !q || String(r.Name).toLowerCase().includes(q) || String(r.EmergencyContact).toLowerCase().includes(q) || addressLine(r).toLowerCase().includes(q));
+    document.getElementById('rosterRows').innerHTML = rows.map(({ r, i }) => {
       const [last, first] = [String(r.Name).split(',')[0], String(r.Name).split(',').slice(1).join(',').trim()];
       const ec = splitEmergency(r.EmergencyContact);
-      return `<tr><td><b>${escapeHtml(last)}</b>${first ? ', ' + escapeHtml(first) : ''}</td><td>${r.Email ? `<a href="mailto:${escapeHtml(r.Email)}">${escapeHtml(r.Email)}</a>` : ''}</td>
+      return `<tr><td><a href="#" class="roster-name" data-contact="${i}"><b>${escapeHtml(last)}</b>${first ? ', ' + escapeHtml(first) : ''}</a></td>
+        <td>${escapeHtml(addressLine(r))}</td>
+        <td>${r.Email ? `<a href="mailto:${escapeHtml(r.Email)}">${escapeHtml(r.Email)}</a>` : ''}</td>
         <td>${escapeHtml(r.HomePhone)}</td><td>${escapeHtml(r.MobilePhone)}</td><td>${ec.names ? escapeHtml(ec.names) : '<span style="color:var(--muted);">—</span>'}</td><td>${escapeHtml(ec.phones)}</td></tr>`;
-    }).join('') || '<tr><td colspan="6" class="hint">No one matches.</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="hint">No one matches.</td></tr>';
+    document.querySelectorAll('[data-contact]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openContactCard(rosterData[Number(a.dataset.contact)]); });
   };
   draw();
   document.getElementById('rosterSearch').oninput = (e) => { rosterQuery = e.target.value; draw(); };
-  // Roster to contacts (Tom 2026-12-05): a vCard file of every active Legend (phones,
-  // email), which iPhone, Android, Google Contacts and Outlook all import. Built here from
-  // the roster this member is already allowed to see; nothing new comes from the server.
-  const help = document.getElementById('rosterExportHelp');
-  // (Tom 2026-12-05: "Save to my contacts" button removed; only the CSV download stays.)
-  if (document.getElementById('rosterVcf')) document.getElementById('rosterVcf').onclick = () => {
-    downloadText('Heritage Legends contacts.vcf', 'text/vcard', rosterVcard(rosterData));
-    help.hidden = false;
-    help.innerHTML = `<b>Downloaded ${rosterData.length} contacts.</b> <b>iPhone/iPad:</b> tap the downloaded file, then <b>Add All Contacts</b>. <b>Android:</b> open the file from Downloads and choose Contacts. <b>Google Contacts</b> (contacts.google.com): <b>Import</b> › select the file. <b>Outlook:</b> use the CSV button instead and import it under People. If you import again later, you may get duplicates: most contacts apps have a <b>Merge duplicates</b> option.`;
-  };
-  // (Tom 2026-12-06: the CSV button is removed too; the roster has only Print.)
-  if (document.getElementById('rosterCsv')) document.getElementById('rosterCsv').onclick = () => {
-    downloadText('Heritage Legends contacts.csv', 'text/csv', rosterCsv(rosterData));
-    help.hidden = false;
-    help.innerHTML = `<b>Downloaded ${rosterData.length} contacts as a spreadsheet (CSV).</b> Outlook: People › Manage contacts › Import contacts › select the file. It also opens in Excel.`;
-  };
   document.getElementById('rosterPrint').onclick = () => {
     if (rosterQuery) { rosterQuery = ''; document.getElementById('rosterSearch').value = ''; draw(); } // print everyone
     // Landscape only for the roster: add the page rule just for this print.
@@ -1236,6 +1304,47 @@ async function renderRoster() {
     window.addEventListener('afterprint', done);
     window.print();
   };
+}
+// Committees: one box per committee, in the order of the Committees tab. Full admins can edit the list here.
+function renderCommittees(el, nav) {
+  const rows = board.committees || [];
+  if (committeeEdit && amAdmin()) {
+    const cols = [
+      { f: 'Committee', label: 'Committee', ph: 'e.g. Steering Committee', w: '220px', list: 'cmNames' },
+      { f: 'Name', label: 'Name (First Last)', ph: 'e.g. Jay Davis', w: '200px' },
+      { f: 'Role', label: 'Role (optional)', ph: 'e.g. Chairman', w: '180px' },
+    ];
+    el.innerHTML = `<div class="card">${nav}</div>` + listEditorHtml('cm', 'Edit committees', 'One row per person per committee, in the order shown. A committee shows with the same name on every row. Names are matched to the roster (First Last, or Last, First), so a click on them opens that Legend\'s contact. <b>Cancel</b> leaves the list as it was.', cols, committeeEdit) +
+      `<datalist id="cmNames">${[...new Set(committeeEdit.map((r) => r.Committee).filter(Boolean))].map((c) => `<option value="${escapeHtml(c)}">`).join('')}</datalist>`;
+    wireListEditor(el, 'cm', committeeEdit, 'legendsSaveCommittees', cols, () => renderRoster());
+    const bar = el.querySelector('[data-le-save="cm"]');
+    bar.insertAdjacentHTML('afterend', '<button class="link" id="cmCancel">Cancel</button>');
+    document.getElementById('cmCancel').onclick = () => { committeeEdit = null; adminDirty = false; renderRoster(); };
+    bar.onclick = async () => {
+      showStatus('cmStatus', true, 'Saving…');
+      try {
+        const res = await apiPost('legendsSaveCommittees', { rows: JSON.stringify(committeeEdit.map((r) => ({ Committee: r.Committee || '', Name: r.Name || '', Role: r.Role || '' }))) });
+        if (!res.success) { if (!handleAdminRejected(res.error)) showStatus('cmStatus', false, cleanError(res.error)); return; }
+        board = res.data; adminDirty = false; committeeEdit = null; renderRoster(); toast('Committees saved.');
+      } catch (e) { showStatus('cmStatus', false, 'Could not reach the server — try again.'); }
+    };
+    return;
+  }
+  const groups = [];
+  rows.forEach((r) => { let g = groups.find((x) => x.name === r.Committee); if (!g) groups.push(g = { name: r.Committee, people: [] }); g.people.push(r); });
+  el.innerHTML = `<div class="card">${nav}
+      <div class="ts-section-title-row" style="margin-top:0;"><h2 style="margin:0;">Committees</h2>
+        <span class="row no-print">${amAdmin() ? '<button class="secondary" id="cmEdit">✎ Edit committees</button>' : ''}<button class="ts-print-btn" data-print>🖨️ Print</button></span></div>
+      <p class="hint no-print" style="margin:4px 0 0;">Who looks after what. Click a name to see that Legend's contact details.</p>
+    </div>
+    <div class="cm-grid">${groups.map((g) => `<div class="card cm-card"><h3 style="margin:0 0 6px;">${escapeHtml(g.name)}</h3>
+      ${g.people.map((p) => { const r = rosterPersonByName(p.Name), i = r ? rosterData.indexOf(r) : -1;
+        return `<div class="cm-person">${i !== -1 ? `<a href="#" class="roster-name" data-contact="${i}">${escapeHtml(p.Name)}</a>` : escapeHtml(p.Name)}${p.Role ? ` <span class="hint">· ${escapeHtml(p.Role)}</span>` : ''}</div>`; }).join('')}
+      </div>`).join('') || '<div class="card hint">No committees yet.</div>'}</div>`;
+  el.querySelectorAll('[data-contact]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openContactCard(rosterData[Number(a.dataset.contact)]); });
+  el.querySelectorAll('[data-print]').forEach((b) => b.onclick = () => window.print());
+  const ed = document.getElementById('cmEdit');
+  if (ed) ed.onclick = () => { committeeEdit = rows.map((r) => Object.assign({}, r)); renderRoster(); };
 }
 
 // ====================== HANDICAPS ======================
@@ -1638,7 +1747,7 @@ function mySummaryHtml(items) {
         const g = main.Group, p = groupPos(d.DateKey, main), times = g === 'fun' ? d.funTimes : d.nassauTimes;
         const det = detailText(main);
         found = { l1: `${g === 'fun' ? 'Fun' : 'Nassau'} group · ${escapeHtml(times)}`,
-          l2: `${!p.standby ? `<b>#${p.n} on the list</b>` : `<b class="standby-txt">#${p.n} on standby</b>`}${det ? ` · ${escapeHtml(det)}` : ''}` +
+          l2: `${!p.standby ? `<b>#${p.n} on the list</b>` : `<b class="standby-txt">#${p.n} on standby</b>`}${det ? ` · ${escapeHtml(det)}` : ''}${main.Note ? ` · <i>“${escapeHtml(main.Note)}”</i>` : ''}` +
             (second ? ` · <span class="standby-txt">also ${second.Group === 'fun' ? 'Fun' : 'Nassau'} standby #${groupPos(d.DateKey, second).n}</span>` : '') };
       }
       const tf = dayTourn(d, 'fun'), tn = dayTourn(d, 'nassau'); // a tournament takes the place of that group's round
@@ -1687,9 +1796,12 @@ function mySummaryHtml(items) {
       const list = (board.signups || []).filter((x) => x.Group === group);
       const cap = parseInt(e.Capacity, 10) || 0, idx = list.findIndex((x) => String(x.PlayerID) === me);
       const ev = eventState(e);
-      if (idx !== -1) mine.push(row(e.DateKey, `🏆 ${escapeHtml(e.Title)}`, `${cap && idx >= cap ? `<b class="standby-txt">#${idx - cap + 1} on standby</b>` : '<b>Signed up</b>'}${list[idx].Note ? ` · ${escapeHtml(list[idx].Note)}` : ''}`, eventToggleHtml(e)));
-      else if (ev === 'notyet') soon.push(`🏆 ${escapeHtml(e.Title)} <span class="hint">(opens ${escapeHtml(dateShort(eventOpensKey(e)))})</span>`);
-      else if (!cap || list.length < cap + parseInt(board.settings.StandbySlots, 10)) canJoin.push(row(e.DateKey, `🏆 ${escapeHtml(e.Title)}`, cap ? `${Math.max(cap - list.length, 0)} of ${cap} places left` : '', eventToggleHtml(e)));
+      // (Tom 2026-12-12) every upcoming event is listed, with its description
+      const desc = e.Description ? `<div class="snap-desc">${escapeHtml(e.Description)}</div>` : '';
+      const room = cap ? `${Math.max(cap - list.length, 0)} of ${cap} places left` : `${list.length} signed up`;
+      if (idx !== -1) mine.push(row(e.DateKey, `🏆 ${escapeHtml(e.Title)}`, `${cap && idx >= cap ? `<b class="standby-txt">#${idx - cap + 1} on standby</b>` : '<b>Signed up</b>'}${list[idx].Note ? ` · ${escapeHtml(list[idx].Note)}` : ''}${desc}`, eventToggleHtml(e)));
+      else if (ev === 'notyet') canJoin.push(row(e.DateKey, `🏆 ${escapeHtml(e.Title)}`, `Sign-ups open ${escapeHtml(dateShort(eventOpensKey(e)))}${desc}`, eventToggleHtml(e)));
+      else canJoin.push(row(e.DateKey, `🏆 ${escapeHtml(e.Title)}`, `${!cap || list.length < cap + parseInt(board.settings.StandbySlots, 10) ? room : 'Full'}${desc}`, eventToggleHtml(e)));
     }
   });
   const duty = (board.duty || []).filter((x) => String(x.PlayerID) === me && x.DateKey >= board.today).sort((a, b) => (a.DateKey < b.DateKey ? -1 : 1));
@@ -1716,6 +1828,12 @@ function mySummaryHtml(items) {
     const laterTxt = later.length ? `<p class="snap-soon"><b>Later:</b> ${later.map((x) => { const t = x.html.match(/<div class="snap-l1">([\s\S]*?)<\/div>/); return `${escapeHtml(dateShort(x.key))} ${t ? t[1] : ''}${x.html.indexOf('snap-mine') !== -1 ? ' (signed up)' : ''}`; }).join(' · ')}</p>` : '';
     return `<p class="hint snap-key"><span class="snap-key-box"></span> Signed up</p>${snapCalHtml(inCal)}${laterTxt}${extra || ''}`;
   };
+  // My Events (Tom 2026-12-12): one list in date order, since events can be on any day of the week.
+  const evList = (a, b, extra) => {
+    const all = a.map((x) => ({ key: x.key, html: x.html.replace('class="snap-row ', 'class="snap-row snap-mine ') })).concat(b).sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+    if (!all.length) return `<p class="hint">No upcoming events.</p>${extra || ''}`;
+    return `<p class="hint snap-key"><span class="snap-key-box"></span> Signed up</p><div class="snap-list">${all.map((x) => x.html).join('')}</div>${extra || ''}`;
+  };
   const dutyItems = duty.map((x, i) => ({ key: x.DateKey, html: dutyRows[i] }));
   const soonDays = soon.filter((t) => t.indexOf('🏆') === -1), soonEv = soon.filter((t) => t.indexOf('🏆') !== -1);
   const soonHtml = (arr) => (arr.length ? `<p class="snap-soon"><b>Opening soon:</b> ${arr.join(' · ')}</p>` : '');
@@ -1725,7 +1843,7 @@ function mySummaryHtml(items) {
       <h2 class="snap-title snap-banner snap-title-2">My Sign-ups</h2>
       ${mergedCal(mine.filter((x) => !isEv(x)), canJoin.filter((x) => !isEv(x)), soonHtml(soonDays))}
       <h2 class="snap-title snap-banner snap-title-2">My Events</h2>
-      ${mergedCal(mine.filter(isEv), canJoin.filter(isEv), soonHtml(soonEv), 'No events signed up and none open right now.')}
+      ${evList(mine.filter(isEv), canJoin.filter(isEv), soonHtml(soonEv))}
     </div>`;
 }
 // Items ({ key, html }) as a calendar: a Monday, Wednesday and Friday column, one row per week
@@ -1860,6 +1978,7 @@ function funPick(key) {
         <label style="display:block;">Tees</label><select id="fpTee"><option value="">Choose tees…</option>${tees.map((t) => `<option>${escapeHtml(t)}</option>`).join('')}</select>
         <label style="display:block;margin-top:8px;">Holes</label><select id="fpHoles"><option value="">Choose holes…</option>${HOLES_PILLS.map(([v, l]) => `<option value="${v}">${escapeHtml(l)}</option>`).join('')}</select>
         <label style="display:block;margin-top:8px;">Walking or riding</label><select id="fpRide"><option value="">Choose…</option><option value="walking">Walking</option><option value="riding">Riding</option></select>
+        <label style="display:block;margin-top:8px;">Comment <span class="hint">(optional)</span></label><input type="text" id="fpNote" maxlength="120" placeholder="e.g. 1st tee time please">
         <div class="row" style="margin-top:12px;"><button class="primary" id="fpGo" disabled>Sign up</button><button class="link" id="fpCancel">Cancel</button></div>
       </div>`;
     const t = document.getElementById('fpTee'), h = document.getElementById('fpHoles'), r = document.getElementById('fpRide'), go = document.getElementById('fpGo');
@@ -1868,7 +1987,34 @@ function funPick(key) {
     const done = (v) => { box.hidden = true; box.innerHTML = ''; resolve(v); };
     document.getElementById('fpCancel').onclick = () => done(null);
     box.onclick = (e) => { if (e.target === box) done(null); };
-    go.onclick = () => { if (!go.disabled) done({ tee: t.value, holes: h.value, riding: r.value === 'riding' }); };
+    go.onclick = () => { if (!go.disabled) done({ tee: t.value, holes: h.value, riding: r.value === 'riding', note: document.getElementById('fpNote').value.trim() }); };
+  });
+}
+// (Tom 2026-12-12) "✎ Add a comment" in the sign-up dropdown: a small box for the comment
+// (e.g. "1st tee time please"), saved on the sign-up like the My note box. Resolves the text or null.
+function notePick(s, title) {
+  return new Promise((resolve) => {
+    let box = document.getElementById('funPickBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'funPickBox';
+      box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:60px 16px;z-index:50;overflow:auto;';
+      document.body.appendChild(box);
+    }
+    box.hidden = false;
+    box.innerHTML = `<div class="card" style="max-width:420px;width:100%;">
+        <h2 style="margin-top:0;">${escapeHtml(title)}</h2>
+        <p class="hint">Your comment shows next to your name on the sign-up list, for the admins and the other players. Leave it blank to take it off.</p>
+        <input type="text" id="npNote" maxlength="120" value="${escapeHtml(s.Note || '')}" placeholder="e.g. 1st tee time please">
+        <div class="row" style="margin-top:12px;"><button class="primary" id="npGo">Save comment</button><button class="link" id="npCancel">Cancel</button></div>
+      </div>`;
+    const inp = document.getElementById('npNote');
+    inp.focus();
+    const done = (v) => { box.hidden = true; box.innerHTML = ''; resolve(v); };
+    document.getElementById('npCancel').onclick = () => done(null);
+    box.onclick = (e) => { if (e.target === box) done(null); };
+    document.getElementById('npGo').onclick = () => done(inp.value.trim());
+    inp.onkeydown = (e) => { if (e.key === 'Enter') done(inp.value.trim()); };
   });
 }
 // Admins can change any sign-up's tees and comment (✎ on the name chip).
@@ -1989,6 +2135,7 @@ function toggleHtml(d, state, compact) {
       ${alsoOpt}
       ${state === 'open' && !full(other) && !second && !dayTourn(d, other) ? `<option value="${other}">Switch to ${label(other)}</option>` : ''}
       ${second ? `<option value="drop:${escapeHtml(second.SignupID)}">Leave the ${label(second.Group)} standby list</option>` : ''}
+      ${state !== 'closed' ? `<option value="note:${escapeHtml(mine.SignupID)}">${mine.Note ? '✎ Change my comment' : '✎ Add a comment (e.g. 1st tee time please)'}</option>` : ''}
       <option value="out">${state === 'closed' ? 'Remove me (late)' : 'Remove me'}${second ? ` from ${label(mine.Group)}` : ''}</option>
     </select>${extra}</div>`;
 }
@@ -2367,6 +2514,15 @@ async function onSignupSelect(sel) {
   const d = board.dates.find((x) => x.DateKey === key);
   const restore = () => renderCurrent();
   if (v.indexOf('tourn:') === 0) { await onTournSelect({ dataset: { tournSelect: v.slice(6) }, value: 'in' }); return; }
+  if (v.indexOf('note:') === 0) {
+    const s = (board.signups || []).find((x) => x.SignupID === v.slice(5));
+    restore();
+    if (!s) return;
+    const note = await notePick(s, `Comment · ${s.Group === 'fun' ? 'Fun group' : 'Nassau group'} · ${dateShort(key)}`);
+    if (note === null || note === String(s.Note || '')) return;
+    await act('legendsUpdate', { signupId: s.SignupID, note }, note ? 'Comment saved.' : 'Comment taken off.');
+    return;
+  }
   if (v.indexOf('drop:') === 0) {
     const before = (board.signups || []).length;
     await leaveSignup(v.slice(5), dayState(d) === 'closed', false);
@@ -2385,16 +2541,16 @@ async function onSignupSelect(sel) {
     if (g === 'fun') {
       const pick = await funPick(key);
       if (!pick) { restore(); return; }
-      body.tee = pick.tee; body.holes = pick.holes; body.riding = pick.riding;
+      body.tee = pick.tee; body.holes = pick.holes; body.riding = pick.riding; body.note = pick.note || '';
     } else {
       body.tee = myFunDefaults(g).tee;
     }
     // Show it on the list right away (marked pending) while the server saves it.
     const pending = { SignupID: body.signupId, DateKey: key, Group: g, PlayerID: myId(), Name: session.member.Name,
-      Tee: body.tee || '', Holes: body.holes || '', Riding: body.riding ? 'TRUE' : '', Note: '', SignedUpAt: Date.now(), pending: true };
+      Tee: body.tee || '', Holes: body.holes || '', Riding: body.riding ? 'TRUE' : '', Note: body.note || '', SignedUpAt: Date.now(), pending: true };
     board.signups = (board.signups || []).concat([pending]);
     restore();
-    const ok = await act('legendsJoin', body, g === 'fun' ? 'Signed up for the Fun group.' : 'Signed up for the Nassau group — check your tees.');
+    const ok = await act('legendsJoin', body, g === 'fun' ? 'Signed up for the Fun group.' : 'Signed up for the Nassau group — check your tees. To add a comment (like "1st tee time please"), pick ✎ Add a comment in the same list.');
     if (!ok) { board.signups = (board.signups || []).filter((s) => s.SignupID !== body.signupId); restore(); }
     return;
   }
@@ -3642,9 +3798,11 @@ async function loadPairings(key, action) {
     if (action === 'legendsPairingsMake') showStatus('prStatus', true, 'New pairings made. Check them, then preview and send the email.');
   } catch (e) { showStatus('prStatus', false, 'Could not reach the server — try again.'); }
 }
+// Fewest Nassau players for pairings and Larry's Game (Tom 2026-12-12: 8).
+function nassauMin() { const n = parseInt((board && board.settings && board.settings.NassauMinPlayers) || '8', 10); return Math.max(6, isNaN(n) ? 8 : n); }
 function pairLayoutText(n, lay, total) {
   if (total && total !== n) return `${total} playing, ${total - n} not in bet: ` + pairLayoutText(n, lay);
-  if (!lay) return n < 6 ? `${n} players — pairings need at least 6.` : `${n} players — more than the day's Nassau tee times can hold (4 per tee time).`;
+  if (!lay) return n < 6 ? `${n} players — pairings need at least ${nassauMin()}.` : `${n} players — more than the day's Nassau tee times can hold (4 per tee time).`;
   const four = lay.sizes.every((s) => s === 4);
   return `${n} players → ${lay.sizes.length} ${four ? 'foursomes' : 'pairings'} (${lay.sizes.join(', ')})${lay.blinds ? `, ${lay.blinds} blind${lay.blinds === 1 ? '' : 's'}` : ''}${lay.stableford ? ', Stableford' : ''}`;
 }
@@ -3667,8 +3825,8 @@ function renderPairingsAdmin(el) {
         <span class="hint">${escapeHtml(pairLayoutText(v.betting ?? v.players.length, v.layout, v.players.length))}${v.standby.length ? ` · ${v.standby.length} on standby` : ''} · first tee ${escapeHtml(v.teeTime)}</span>
       </div>
       <p class="hint">Pairings are made automatically at 6 AM on the day of play from everyone signed up then, or you can make them now. Players are ranked A–D by Handicap Index and each pairing gets one of each, avoiding last round's partners${v.prev ? ` (${escapeHtml(dateShort(v.prev.key))})` : ''} where possible. Pairings that are a man short tee off first and play with a blind: the player right below the open slot, in the next pairing. No column or pairing has more than one blind, and with three short pairings there are no blinds (Stableford). To avoid blinds, players split into equal threesomes when the day's Nassau tee times allow (e.g. 15 = five threesomes). There are as many pairings as needed, up to the day's Nassau tee times.</p>
-      ${(v.players || []).length < 6 ? `<p class="status error" style="margin:6px 0;">No pairings with ${(v.players || []).length} Nassau player${(v.players || []).length === 1 ? '' : 's'}: pairings (and the Game-day Pairings email) need at least 6.</p>` : ''}
-      <div class="row"><button class="primary" id="prMake" ${v.layout && (v.players || []).length >= 6 ? '' : 'disabled'}>${rec ? 'Redo pairings' : 'Make pairings'}</button>
+      ${(v.players || []).length < nassauMin() ? `<p class="status error" style="margin:6px 0;">No pairings with ${(v.players || []).length} Nassau player${(v.players || []).length === 1 ? '' : 's'}: Nassau pairings, Larry's Game and the Game-day Pairings email need at least ${nassauMin()} (Admin › Setup › Emails › Too few Nassau players).${(v.players || []).length ? ' The players are on their own that day.' : ''}</p>` : ''}
+      <div class="row"><button class="primary" id="prMake" ${v.layout && (v.players || []).length >= nassauMin() ? '' : 'disabled'}>${rec ? 'Redo pairings' : 'Make pairings'}</button>
         ${rec ? `<span class="hint">Made ${escapeHtml(when(rec.madeAt))} by ${escapeHtml(rec.madeBy || '')}${rec.EmailSentAt ? ` · <b>email sent ${escapeHtml(when(rec.EmailSentAt))}</b>` : ''}</span>` : ''}</div>
       ${emChangeLine(v.nassauEmail ? Object.assign({ listAt: (proShopSentFor(pair.key) || {}).SentAt }, v.nassauEmail) : null, 'prChanges', 'Nassau players or pairings')}
       <div id="prStatus" class="status"></div>
@@ -3756,10 +3914,10 @@ function pairGamesCard(v) {
     <h2>Larry's Game for upcoming days</h2>
     <p class="hint">Each play day gets a game picked at random from the game list, avoiding the games picked for nearby days. Choose a game from the list to force it, or click <b>New random game</b>. If the sign-ups need Stableford (13, 17 or 21 in the bet, or groups of mixed sizes), the game is Stableford whatever is picked here. The game goes on the pairings when they are made and into the Game-day Pairings email.</p>
     <div class="tbl-wrap"><table class="ad"><thead><tr><th>Day</th><th>Game</th><th>Chosen</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="hint">No upcoming play days.</td></tr>'}</tbody></table></div>
-    <details style="margin-top:12px;"><summary><b>Game list</b> (${g.list.length} games)</summary>
-      <p class="hint">One game per line. Random picks come from this list. It started as the foursome games on Larry's Nassau games sheet, 2024–2026.</p>
-      <textarea id="prGameList" rows="14" style="width:100%;max-width:560px;">${escapeHtml(g.list.join('\n'))}</textarea>
-      <div class="row"><button class="primary" id="prGameListSave">Save game list</button></div>
+    <details style="margin-top:12px;" id="prGameListBox" ${pair.gameListOpen ? 'open' : ''}><summary><b>Game list</b> (${g.list.length} games)</summary>
+      <p class="hint">Random picks come from this list. It started as the foursome games on Larry's Nassau games sheet, 2024–2026. <b>Weighting</b>: 0 = never picked at random (you can still choose it for a day), 1 = normal, 2 = twice as likely, 3 = three times as likely. <b>Foursomes / Threesomes / Both</b>: the groups the game works for. Picks made days ahead assume foursomes; when the pairings come out as threesomes, a game marked Foursomes is swapped for one that works with threesomes (a game an admin chose for the day is kept). Stableford days stay Stableford.</p>
+      <div class="tbl-wrap"><table class="ad gl-tbl"><thead><tr><th>Game</th><th>Weighting</th><th>Foursomes</th><th>Threesomes</th><th>Both</th><th></th></tr></thead><tbody id="prGameRows"></tbody></table></div>
+      <div class="row" style="margin-top:8px;"><button class="secondary" id="prGameAdd">+ Add game</button><button class="primary" id="prGameListSave">Save game list</button></div>
     </details>
     <div id="prGameStatus" class="status"></div>
   </div>`;
@@ -3778,7 +3936,7 @@ async function pairGameSave(params, okMsg) {
   } catch (err) { showStatus('prGameStatus', false, 'Could not reach the server — try again.'); }
 }
 function pairGamesWire() {
-  const card = document.getElementById('prGameList');
+  const card = document.getElementById('prGameRows');
   if (!card) return;
   document.querySelectorAll('[data-gk]').forEach((sel) => {
     sel.onchange = () => pairGameSave({ op: 'force', dateKey: sel.dataset.gk, game: sel.value }, `${dateShort(sel.dataset.gk)}: ${sel.value}.`);
@@ -3786,7 +3944,31 @@ function pairGamesWire() {
   document.querySelectorAll('[data-gr]').forEach((b) => {
     b.onclick = () => pairGameSave({ op: 'random', dateKey: b.dataset.gr }, `New random game for ${dateShort(b.dataset.gr)}.`);
   });
-  document.getElementById('prGameListSave').onclick = () => pairGameSave({ op: 'list', list: document.getElementById('prGameList').value }, 'Game list saved.');
+  // Game list with weighting and group size (Tom 2026-12-12)
+  const g = (pair.view && pair.view.games) || {};
+  const gl = pair.gameRows = pair.gameRows || (g.rows || (g.list || []).map((x) => ({ Game: x, Weight: 1, Size: 'both' }))).map((r) => Object.assign({}, r));
+  const draw = () => {
+    document.getElementById('prGameRows').innerHTML = gl.map((r, i) => `<tr>
+        <td><input type="text" data-gl="${i}" data-glf="Game" value="${escapeHtml(r.Game)}" maxlength="80" style="min-width:260px;"></td>
+        <td><select data-gl="${i}" data-glf="Weight" style="width:auto;">${[0, 1, 2, 3].map((w) => `<option value="${w}" ${Number(r.Weight) === w ? 'selected' : ''}>${w}</option>`).join('')}</select></td>
+        ${['four', 'three', 'both'].map((z) => `<td style="text-align:center;"><input type="radio" name="glSize${i}" data-gl="${i}" data-glf="Size" value="${z}" ${(r.Size || 'both') === z ? 'checked' : ''} style="width:auto;"></td>`).join('')}
+        <td><button class="link danger" data-gl-rm="${i}">Remove</button></td></tr>`).join('') || '<tr><td colspan="6" class="hint">No games yet.</td></tr>';
+    document.querySelectorAll('[data-gl]').forEach((x) => x.addEventListener(x.tagName === 'INPUT' && x.type === 'text' ? 'input' : 'change', () => {
+      const r = gl[Number(x.dataset.gl)]; if (!r) return;
+      if (x.type === 'radio') { if (x.checked) r.Size = x.value; } else r[x.dataset.glf] = x.dataset.glf === 'Weight' ? Number(x.value) : x.value;
+      markDirty();
+    }));
+    document.querySelectorAll('[data-gl-rm]').forEach((b) => b.onclick = () => { gl.splice(Number(b.dataset.glRm), 1); markDirty(); draw(); });
+  };
+  draw();
+  const box = document.getElementById('prGameListBox'); if (box) box.ontoggle = () => { pair.gameListOpen = box.open; };
+  document.getElementById('prGameAdd').onclick = () => { gl.push({ Game: '', Weight: 1, Size: 'both' }); draw(); const ins = document.querySelectorAll('[data-glf="Game"]'); if (ins.length) ins[ins.length - 1].focus(); };
+  document.getElementById('prGameListSave').onclick = async () => {
+    const rows = gl.map((r) => ({ Game: String(r.Game || '').trim(), Weight: Number(r.Weight), Size: r.Size || 'both' })).filter((r) => r.Game);
+    pair.gameRows = null;
+    await pairGameSave({ op: 'list', rows: JSON.stringify(rows) }, 'Game list saved.');
+    adminDirty = false;
+  };
 }
 // ---------------- Pairings > Fun Group ----------------
 // Made on the server (laFunMake_ in LegendsApp.gs) when the round's sign-ups close, or
@@ -4503,7 +4685,7 @@ function renderMembersAdmin(el) {
   el.innerHTML = `
     <div class="card">
       <h2>Members &amp; sign-in</h2>
-      <div class="seg" id="memTabs" style="margin-bottom:10px;">${MEM_STATUSES.map(([v]) => `<button type="button" data-memtab="${v}" class="${memTab === v ? 'on' : ''}">${MEM_TAB_LABEL[v]}</button>`).join('')}<button type="button" data-memtab="emergency" class="${memTab === 'emergency' ? 'on' : ''}">Emergency Contacts</button></div>
+      <div class="seg" id="memTabs" style="margin-bottom:10px;">${MEM_STATUSES.map(([v]) => `<button type="button" data-memtab="${v}" class="${memTab === v ? 'on' : ''}">${MEM_TAB_LABEL[v]}</button>`).join('')}<button type="button" data-memtab="emergency" class="${memTab === 'emergency' ? 'on' : ''}">Emergency Contacts</button><button type="button" data-memtab="addresses" class="${memTab === 'addresses' ? 'on' : ''}">Addresses</button></div>
       <p class="hint">Every Legend who should be able to sign in needs an email address. The first time they sign in they choose a 4-digit PIN; <b>Reset</b> clears it so they choose a new one (and signs them out everywhere). To move someone, change their <em>Status</em> (Active, Guest, Medical Leave, Inactive or RIP) and save. <b>Guests</b> and Legends on <b>Medical Leave</b> can still sign in and look around, but they can't sign up (not even by an admin) and aren't given Tee Time Duty (they go on the duty page's Excused or Medical leave list for you, and come off it when you set them back to Active). Inactive and RIP Legends can no longer sign in and drop off the lists, but their history is kept; the RIP list is in order of the year they died. <b>+ Add member</b> adds a new Legend to the tab you're on; <b>Remove</b> deletes someone from the roster altogether (their past sign-ups keep their name). Members can also update their own email and phones with <b>My info</b> at the top of the page. This is the same roster the tournament uses — team, handicap and tee are not touched here.</p>
       <div class="row" style="margin-bottom:10px;">
         <input type="text" id="memFilter" placeholder="Search names or emails" style="max-width:240px;" value="${escapeHtml(q)}">
@@ -4523,7 +4705,7 @@ function renderMembersAdmin(el) {
     </div>
     <div class="card">
       <h2>Import from the Roster of Legends spreadsheet</h2>
-      <p class="hint">Open <b>Roster of Legends</b> in Excel, go to the <b>Active Legends</b> tab, select the rows of people (from the first name down to the last email — the header row is fine to include) and copy. Paste below and click <b>Read</b>. Include the <b>Emergency Contact</b> column (everything to the right of the email is read as the emergency contact). You'll see who matched before anything changes; then <b>Apply</b> fills in emails, phones and emergency contacts above, and <b>Save members</b> saves them.</p>
+      <p class="hint">Open <b>Roster of Legends</b> in Excel, go to the <b>Active Legends</b> tab, select the rows of people (from the first name down to the last email — the header row is fine to include) and copy. Paste below and click <b>Read</b>. Include the <b>Emergency Contact</b> column (everything to the right of the email is read as the emergency contact). Copy from the first name across, so the <b>Address, City, St and ZIP</b> columns come too. You'll see who matched before anything changes; then <b>Apply</b> fills in emails, phones, addresses and emergency contacts above, and <b>Save members</b> saves them.</p>
       <textarea id="impText" rows="5" placeholder="Paste rows copied from Excel here"></textarea>
       <label class="hint" style="display:block;margin-top:6px;"><input type="checkbox" id="impInactive"> These rows are from the <b>Inactive Legends</b> tab (they'll be saved as inactive)</label>
       <div class="row" style="margin-top:8px;"><button class="secondary" id="impRead">Read</button><button class="primary" id="impApply" disabled>Apply to the list above</button></div>
@@ -4549,6 +4731,7 @@ function drawMemberRows() {
   const q = document.getElementById('memFilter').value.trim().toLowerCase();
   const missingOnly = document.getElementById('memMissingOnly').checked;
   if (memTab === 'emergency') { drawEmergencyRows(q, missingOnly); return; }
+  if (memTab === 'addresses') { drawAddressRows(q, missingOnly); return; }
   const rip = memTab === 'rip';
   const byName = (a, b) => (a.m.PlayerID === undefined) - (b.m.PlayerID === undefined) || String(a.m.Name).localeCompare(String(b.m.Name));
   // RIP: by year died (unknown years last), then last name
@@ -4622,6 +4805,31 @@ function tidyEmergency(text) {
   if (rest) parts.push(rest);
   return parts.join('; ');
 }
+// Addresses tab (Tom 2026-12-12): active Legends' home addresses, shown on Membership › Roster.
+// "Only missing" shows those with no street address.
+function drawAddressRows(q, missingOnly) {
+  const rows = members.map((m, idx) => ({ m, idx }))
+    .filter(({ m }) => m.PlayerID !== undefined && !m._remove && memCanSignIn(m))
+    .filter(({ m }) => !q || String(m.Name).toLowerCase().includes(q) || [m.Address, m.City].join(' ').toLowerCase().includes(q))
+    .filter(({ m }) => !missingOnly || !String(m.Address || '').trim())
+    .sort((a, b) => String(a.m.Name).localeCompare(String(b.m.Name)));
+  document.getElementById('memHead').innerHTML = '<tr><th style="width:22%">Name (Last, First)</th><th>Street address</th><th style="width:18%">City</th><th style="width:7%">State</th><th style="width:10%">ZIP</th></tr>';
+  const body = document.getElementById('memBody');
+  const inp = (idx, f, v, ph, extra) => `<input type="text" data-idx="${idx}" data-f="${f}" value="${escapeHtml(v || '')}" placeholder="${ph}" ${extra || ''}>`;
+  body.innerHTML = rows.map(({ m, idx }) => `<tr>
+      <td>${escapeHtml(m.Name)}</td>
+      <td>${inp(idx, 'Address', m.Address, 'street', 'maxlength="120"')}</td>
+      <td>${inp(idx, 'City', m.City, 'city', 'maxlength="60"')}</td>
+      <td>${inp(idx, 'State', m.State, 'NC', 'maxlength="2" style="text-transform:uppercase;"')}</td>
+      <td>${inp(idx, 'Zip', m.Zip, 'ZIP', 'maxlength="10" inputmode="numeric"')}</td>
+    </tr>`).join('') || '<tr><td colspan="5" class="hint">No members match.</td></tr>';
+  body.querySelectorAll('[data-f]').forEach((el) => {
+    el.addEventListener('input', () => { members[Number(el.dataset.idx)][el.dataset.f] = el.dataset.f === 'State' ? el.value.toUpperCase() : el.value; markDirty(); });
+  });
+  document.getElementById('memAdd').hidden = true;
+  document.querySelectorAll('.mem-missing-label').forEach((l) => { l.lastChild.textContent = ' Only missing address'; });
+  document.getElementById('memCounts').textContent = `${rows.length} shown · ${members.filter((m) => m.PlayerID !== undefined && !m._remove && memCanSignIn(m) && String(m.Address || '').trim()).length} with an address`;
+}
 // Emergency Contacts tab: active Legends with who to call. "Only missing" shows those with none.
 function drawEmergencyRows(q, missingOnly) {
   const rows = members.map((m, idx) => ({ m, idx }))
@@ -4658,7 +4866,8 @@ async function saveMembers() {
   showStatus('memStatus', true, 'Saving…');
   try {
     const payload = members.filter((m) => !(m._remove && m.PlayerID === undefined)).map((m) => m._remove ? { PlayerID: m.PlayerID, Name: m.Name, Remove: true }
-      : { PlayerID: m.PlayerID, Name: m.Name, Email: m.Email, HomePhone: m.HomePhone || '', MobilePhone: m.MobilePhone || '', Active: m.Active, Deceased: m.Deceased === 'TRUE' ? 'TRUE' : 'FALSE', MemberStatus: m.Active !== 'FALSE' && m.Deceased !== 'TRUE' ? (m.MemberStatus || '') : '', DiedYear: String(m.DiedYear || '').trim(), EmergencyContact: String(m.EmergencyContact || '').trim(), PlayGroup: m.PlayGroup || '' });
+      : { PlayerID: m.PlayerID, Name: m.Name, Email: m.Email, HomePhone: m.HomePhone || '', MobilePhone: m.MobilePhone || '', Active: m.Active, Deceased: m.Deceased === 'TRUE' ? 'TRUE' : 'FALSE', MemberStatus: m.Active !== 'FALSE' && m.Deceased !== 'TRUE' ? (m.MemberStatus || '') : '', DiedYear: String(m.DiedYear || '').trim(), EmergencyContact: String(m.EmergencyContact || '').trim(), PlayGroup: m.PlayGroup || '',
+        Address: String(m.Address || '').trim(), City: String(m.City || '').trim(), State: String(m.State || '').trim().toUpperCase(), Zip: String(m.Zip || '').trim() });
     const res = await apiPost('saveMembers', { members: JSON.stringify(payload) });
     if (!res.success) { if (!handleAdminRejected(res.error)) showStatus('memStatus', false, res.error); return; }
     members = res.data;
@@ -4700,7 +4909,10 @@ function parseRosterPaste(text) {
     const phoneCells = cells.filter((c, k) => k < emailIdx && /\d{3}[-. )]+\d{3}[-. ]\d{4}/.test(c));
     const ph = splitPhones(phoneCells.join(' '));
     const emergency = tidyEmergency(cells.slice(emailIdx + 1).filter(Boolean).join(' ')).slice(0, 200);
-    out.push({ first, last, email: cells[emailIdx], home: ph.home, mobile: ph.mobile, emergency });
+    // Address, City, St, ZIP come right after the last name (Tom 2026-12-12), when the ZIP column is there.
+    const zipOk = emailIdx >= i + 6 && /^\d{5}(-\d{4})?$/.test(cells[i + 5] || '');
+    const addr = zipOk ? { Address: cells[i + 2] || '', City: cells[i + 3] || '', State: String(cells[i + 4] || '').toUpperCase(), Zip: cells[i + 5] || '' } : null;
+    out.push({ first, last, email: cells[emailIdx], home: ph.home, mobile: ph.mobile, emergency, addr });
   });
   return out;
 }
@@ -4746,8 +4958,8 @@ function readImport() {
   });
   const matched = importPlan.filter((p) => p.member).length;
   preview.innerHTML = `<p class="hint"><b>${matched}</b> matched to the roster · <b>${importPlan.length - matched}</b> not found (tick to add as new members).</p>
-    <div class="tbl-wrap"><table class="ad"><thead><tr><th>From spreadsheet</th><th>Email</th><th>Home</th><th>Mobile</th><th>Emergency contact</th><th>Roster match</th></tr></thead><tbody>
-    ${importPlan.map((p, i) => `<tr><td>${escapeHtml(p.first)} ${escapeHtml(p.last)}</td><td>${escapeHtml(p.email)}</td><td>${escapeHtml(p.home)}</td><td>${escapeHtml(p.mobile)}</td><td style="white-space:normal;">${escapeHtml(p.emergency)}</td>
+    <div class="tbl-wrap"><table class="ad"><thead><tr><th>From spreadsheet</th><th>Email</th><th>Home</th><th>Mobile</th><th>Emergency contact</th><th>Address</th><th>Roster match</th></tr></thead><tbody>
+    ${importPlan.map((p, i) => `<tr><td>${escapeHtml(p.first)} ${escapeHtml(p.last)}</td><td>${escapeHtml(p.email)}</td><td>${escapeHtml(p.home)}</td><td>${escapeHtml(p.mobile)}</td><td style="white-space:normal;">${escapeHtml(p.emergency)}</td><td style="white-space:normal;">${p.addr ? escapeHtml(addressLine(p.addr)) : ''}</td>
       <td>${p.member ? `<span class="imp-ok">✓ ${escapeHtml(p.member.Name)}</span>` : `<label class="imp-new"><input type="checkbox" data-impadd="${i}" checked> add as “${escapeHtml(p.newName)}”</label>`}</td></tr>`).join('')}
     </tbody></table></div>`;
   preview.querySelectorAll('[data-impadd]').forEach((c) => c.onchange = () => { importPlan[Number(c.dataset.impadd)].add = c.checked; });
@@ -4758,8 +4970,8 @@ function applyImport() {
   let n = 0;
   const inactive = !!(document.getElementById('impInactive') || {}).checked;
   importPlan.forEach((p) => {
-    if (p.member) { p.member.Email = p.email; if (p.home) p.member.HomePhone = p.home; if (p.mobile) p.member.MobilePhone = p.mobile; if (p.emergency) p.member.EmergencyContact = p.emergency; if (inactive) { p.member.Active = 'FALSE'; delete p.member._tab; } n++; }
-    else if (p.add) { members.push({ Name: p.newName, Email: p.email, HomePhone: p.home, MobilePhone: p.mobile, EmergencyContact: p.emergency || '', Active: inactive ? 'FALSE' : 'TRUE', hasPin: false }); n++; }
+    if (p.member) { p.member.Email = p.email; if (p.home) p.member.HomePhone = p.home; if (p.mobile) p.member.MobilePhone = p.mobile; if (p.emergency) p.member.EmergencyContact = p.emergency; if (p.addr) Object.assign(p.member, p.addr); if (inactive) { p.member.Active = 'FALSE'; delete p.member._tab; } n++; }
+    else if (p.add) { members.push(Object.assign({ Name: p.newName, Email: p.email, HomePhone: p.home, MobilePhone: p.mobile, EmergencyContact: p.emergency || '', Active: inactive ? 'FALSE' : 'TRUE', hasPin: false }, p.addr || {})); n++; }
   });
   importPlan = null;
   document.getElementById('impApply').disabled = true;
@@ -5844,7 +6056,7 @@ function leFieldHtml(id, c, r, i) {
 function listEditorHtml(id, title, hint, cols, rows, opts) {
   opts = opts || {};
   if (opts.cards) {
-    return `<div class="card"><h2>${title}</h2><p class="hint">${hint}</p>
+    return `<div class="card"><h2>${title}</h2><p class="hint">${hint}</p>${opts.toolbar || ''}
     <div id="${id}Body" class="le-cards">
     ${rows.map((r, i) => `<details class="le-card" data-le-card="${id}" data-i="${i}" ${opts.isOpen && opts.isOpen(r, i) ? 'open' : ''}>
       <summary><span class="le-card-title">${opts.summary ? opts.summary(r, i) : 'Row ' + (i + 1)}</span><button class="link danger" data-le-rm="${id}" data-i="${i}">Remove</button></summary>
@@ -5904,20 +6116,41 @@ function renderTeeTimesAdmin(el, rows) {
   el.innerHTML = listEditorHtml('tt', "Club first tee times", `Enter a change whenever the <b>club's</b> first tee time shifts; it stays in effect until the next change. It sets the in-person arrival time (2 hours before), and the phone-in time (30 minutes before). With nothing entered, ${escapeHtml(board.settings.DefaultClubFirstTee)} is used.`, cols, rows);
   wireListEditor(el, 'tt', rows, 'legendsSaveClubTeeTimes', cols, (r) => renderTeeTimesAdmin(el, r));
 }
+// Admin › Setup › Events (Tom 2026-12-12): each event in its own box that opens and closes, with
+// Expand all / Collapse all, and a Description box shown on the Events tab and My SUN Snapshot.
+const evAdm = { open: {} };
+let evKey = 0;
 function renderEventsAdmin(el, rows) {
   rows = rows || copyRows(board.events).sort((a, b) => (a.DateKey < b.DateKey ? -1 : 1));
   rows.forEach((r) => { if (r.DateKey && !r.SignupOpens) r.SignupOpens = addDays(r.DateKey, -14); });
+  rows.forEach((r) => { if (!r._k) r._k = r.EventID || 'new' + (++evKey); if (!(r._k in evAdm.open)) evAdm.open[r._k] = !r.EventID || r.DateKey >= board.today; });
   const cols = [
-    { f: 'Title', label: 'Event', ph: 'Legends Banquet', w: '170px' },
+    { f: 'Title', label: 'Event', ph: 'Legends Banquet', w: '220px' },
     { f: 'DateKey', label: 'Event date', type: 'date', w: '150px' },
     { f: 'SignupOpens', label: 'Sign-ups open', type: 'date', w: '150px' },
-    { f: 'Description', label: 'Details', ph: 'Time, place, cost…' },
-    { f: 'Capacity', label: 'Limit', type: 'number', ph: 'none', w: '70px' },
-    { f: 'GuestPrompt', label: 'Ask for', ph: 'e.g. Spouse/guest name', w: '170px' },
+    { f: 'Capacity', label: 'Limit', type: 'number', ph: 'none', w: '80px' },
+    { f: 'GuestPrompt', label: 'Ask for', ph: 'e.g. Spouse/guest name', w: '200px' },
     { f: 'Active', label: 'Show', type: 'check' },
+    { f: 'Description', label: 'Description / comments (shown on the Events tab and My SUN Snapshot)', ph: 'Time, place, cost, dress, what to bring…', type: 'textarea', rows: 3, grow: true },
   ];
-  el.innerHTML = listEditorHtml('ev', 'Other events', 'Banquet, divot filling day and anything else people sign up for (the Ten Dollar, Five Dollar and Annual tournaments are set up on Setup › Tournaments). Events show on the Events tab in date order, and on everyone\'s My SUN Snapshot. Sign-ups open on the <b>Sign-ups open</b> date — it fills in as two weeks before the event when you pick the event date, and you can change it. Leave Limit blank for no limit; "Ask for" adds a box to each sign-up (e.g. a spouse or guest name). Untick Show to hide an event without deleting it and its sign-ups.', cols, rows);
+  const n = (r) => (board.signups || []).filter((s) => s.Group === 'event:' + r.EventID).length;
+  const opts = {
+    cards: true,
+    isOpen: (r) => !!evAdm.open[r._k],
+    summary: (r) => `🏆 ${escapeHtml(r.Title || 'New event')} · ${r.DateKey ? escapeHtml(dateShort(r.DateKey)) : '<span class="hint">no date yet</span>'}` +
+      `<span class="hint" style="font-weight:400;"> · ${r.EventID ? `${n(r)} signed up` : 'not saved yet'}${String(r.Active).toUpperCase() === 'FALSE' ? ' · hidden' : ''}${r.DateKey && r.DateKey < board.today ? ' · past' : ''}</span>`,
+    toolbar: rows.length ? `<div class="ts-duty-sort no-print" style="margin:0 0 8px;"><button type="button" class="ts-duty-sort-btn" data-ev-all="show">Expand All</button><button type="button" class="ts-duty-sort-btn" data-ev-all="hide">Collapse All</button></div>` : '',
+  };
+  el.innerHTML = listEditorHtml('ev', 'Other events', 'Banquet, divot filling day and anything else people sign up for (the Ten Dollar, Five Dollar and Annual tournaments are set up on Setup › Tournaments). Events show on the Events tab in date order, and on everyone\'s My SUN Snapshot, with the <b>Description</b> under them. Click an event\'s title line to open or close it. Sign-ups open on the <b>Sign-ups open</b> date — it fills in as two weeks before the event when you pick the event date, and you can change it. Leave Limit blank for no limit; "Ask for" adds a box to each sign-up (e.g. a spouse or guest name). Untick Show to hide an event without deleting it and its sign-ups.', cols, rows, opts);
   wireListEditor(el, 'ev', rows, 'legendsSaveEvents', cols, (r) => renderEventsAdmin(el, r));
+  el.querySelectorAll('[data-le-card="ev"]').forEach((d) => d.addEventListener('toggle', () => { const r = rows[Number(d.dataset.i)]; if (r) evAdm.open[r._k] = d.open; }));
+  el.querySelectorAll('[data-ev-all]').forEach((b) => b.onclick = () => {
+    const show = b.dataset.evAll === 'show';
+    rows.forEach((r) => { evAdm.open[r._k] = show; });
+    el.querySelectorAll('[data-le-card="ev"]').forEach((d) => { d.open = show; });
+  });
+  el.querySelector('[data-le-save="ev"]').onclick = () => adminSave('legendsSaveEvents', { rows: JSON.stringify(rows.map((r) => { const o = Object.assign({}, r); delete o._k; delete o._autoOpens; return o; })) }, 'evStatus');
+  el.querySelector('[data-le-add="ev"]').onclick = () => { rows.push({ Title: '', DateKey: '', SignupOpens: '', Description: '', Capacity: '', GuestPrompt: '', Active: 'TRUE' }); markDirty(); renderEventsAdmin(el, rows); };
   // Picking an event date fills in "Sign-ups open" two weeks earlier (unless it was already set).
   el.querySelectorAll('[data-le="ev"][data-f="DateKey"]').forEach((inp) => inp.addEventListener('change', () => {
     const r = rows[Number(inp.dataset.i)];
@@ -6870,8 +7103,26 @@ const EM_SIMPLE = [
   ['SwapEmailOn', 'swap', 'Tee Time Duty swap emails', 'A member who is asked to swap duty dates gets an email, and the member who asked gets one when it is accepted, declined or cancelled. When Off, the request still shows on the other member\'s My SUN Snapshot and Tee Time Duty tab for them to accept or decline.'],
   ['PinResetEmailOn', 'pinreset', '"Forgot your PIN?" reset code', 'A member who forgot their PIN clicks <b>Forgot your PIN?</b> on the sign-in page and gets a 6-digit code at the email address on file. The code works for 15 minutes; they enter it and choose a new PIN, with no admin needed. When Off, the sign-in page tells them to ask an admin to reset it. At most one code a minute per member, and each one is logged on Admin › Info › Activity.'],
   ['DutyAwayEmailOn', 'dutyaway', 'Away weeks reminder (Tee Time Duty)', 'Members who do tee time duty and haven\'t yet saved their away weeks for next quarter get an email asking them to: on the day the box opens (6 weeks before the quarter), then once a week, and 2 days before it is due (for Q1 2027, Mon, Dec 14). It stops for each member once they click Save. Whether On or Off, they also see a reminder on My SUN Snapshot.', 'Sent at 9 AM on those days, from the Legends email'],
-  ['ListChangeEmailOn', 'listchange', 'Email list change note to the admin', 'When a member changes which Legends email list they are on (Fun, Nassau or Both), or changes their email address, under My info (or an admin changes it on Members), the Legends admin email gets a note so the Google Groups can be updated by hand. The change is always saved in the Members list either way.'],
+  ['ListChangeEmailOn', 'listchange', 'Email list change note to the admin', 'When a member changes which Legends email list they are on (Fun, Nassau or Both), or changes their email address, under My info (or an admin changes it on Members), the Legends admin email gets a note so the Google Groups can be updated by hand. The change is always saved in the Members list either way. When <b>Email list change: steps for the member</b> (below) is On, list changes go to the member instead (with the admin copied), and this note is only for email address changes and members with no email on file.'],
+  ['ListChangeMemberEmailOn', 'listchangemember', 'Email list change: steps for the member', 'When a member changes which Legends email list they are on (Fun, Nassau or Both) under My info, or an admin changes it on Members, the member gets an email (with a copy to the Legends admin email) with one-click steps to join the Google Group they added, using its +subscribe address, and to leave any group they dropped (+unsubscribe). Google then sends them a “We received your request to join” email; they reply to it, and an admin approves the request. It also offers the main heritage-legends group to anyone joining a group. Email address changes still go only to the admin.'],
 ];
+// (Tom 2026-12-12) Fewer than NassauMinPlayers in the Nassau group once sign-ups close: no pairings,
+// no Larry's Game, and this email to the players who are signed up.
+function emNassauSmallHtml() {
+  const st = board.settings, on = String(st.NassauSmallEmailOn).toUpperCase() === 'TRUE';
+  return `<div class="em-item">
+    ${emHeadHtml('nassausmall', 'Too few Nassau players: “you are on your own”', 'NassauSmallEmailOn', on)}
+    <div class="em-panel" data-em-panel="nassausmall" ${emOpen.nassausmall ? '' : 'hidden'}>
+      <p class="hint">With fewer Nassau players than the number below, there are no Nassau pairings and no Larry's Game that day (Pairings › Nassau won't make them). When this email is On, once the round's sign-ups have closed the players who are signed up for the Nassau group get the text below, with the list of who is playing. It's checked every hour until the first tee time, so a late drop-out that takes the group under the number sends it too. It goes once per round. The Fun Group isn't affected.</p>
+      <label class="hint em-field">Fewest Nassau players for pairings</label><input type="number" min="6" max="36" data-emset="NassauMinPlayers" value="${escapeHtml(st.NassauMinPlayers || '8')}" style="max-width:100px;">
+      <label class="hint em-field">Subject</label><input type="text" data-emset="NassauSmallSubject" value="${escapeHtml(st.NassauSmallSubject || '')}">
+      <label class="hint em-field">Text</label><textarea data-emset="NassauSmallText" rows="4">${escapeHtml(st.NassauSmallText || '')}</textarea>
+      <p class="hint"><code>{date}</code> becomes the day (for example “Wednesday, January 6, 2027”) and <code>{count}</code> how many are signed up.</p>
+      <div class="row" style="margin-top:12px;"><button class="primary" data-em-save="nassausmall">Save</button><span class="em-unsaved" data-em-unsaved hidden>Unsaved changes — click Save</span></div>
+      <div id="emStatus-nassausmall" class="status"></div>
+    </div>
+  </div>`;
+}
 function emSimpleHtml() {
   const st = board.settings;
   return EM_SIMPLE.map(([key, type, title, desc, when]) => `<div class="em-item">
@@ -7024,9 +7275,11 @@ function renderEmailsAdmin(el) {
     ${EMAIL_TYPES.map(emPanelHtml).join('')}
     ${emStandbyHtml()}
     ${emSimpleHtml()}
+    ${emNassauSmallHtml()}
     <div id="tnMailCard"></div>
     <div class="card"><h2>All emails</h2>
       <label>App link in emails</label><input type="text" data-emset="SiteUrl" value="${escapeHtml(st.SiteUrl || '')}">
+      <p class="hint">Since 2026-12-12 every email SUN sends ends with this link (“SUN (Legends SignUp NOW): …”), unless it already has it.</p>
       <p class="hint">The automatic emails go out from the hourly job, once per date. Gmail allows about 100 recipients a day in total — “Fun Group players for tomorrow” uses one per player.</p>
       <label>Daily email limit (recipients)</label><input type="number" min="1" data-emset="EmailDailyLimit" value="${escapeHtml(st.EmailDailyLimit || '100')}" style="max-width:120px;">
       <p class="hint">100 for a free Gmail account, 1500 for Google Workspace. Every To, Cc and Bcc address counts, so splitting an email into parts doesn't help.</p>
