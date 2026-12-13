@@ -166,6 +166,8 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
   .contact-card .cc-l { flex:0 0 120px; color: var(--muted); font-size:.9rem; }
   .cm-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 14px; }
   .cm-card .cm-person { padding: 3px 0; }
+  .cm-card > summary { cursor: pointer; list-style-position: inside; }
+  .cm-grid { align-items: start; }
   @media print {
     .roster-card table.roster-tbl { font-size: 9px; width: 100%; }
     .roster-card table.roster-tbl td, .roster-card table.roster-tbl th { padding: 2px 4px; }
@@ -608,7 +610,7 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-12a';
+const APP_VERSION = '2026-12-13a';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -1230,13 +1232,14 @@ function openContactCard(r) {
   const ec = splitEmergency(r.EmergencyContact);
   const grp = (PLAY_GROUPS.find(([v]) => v === r.PlayGroup) || [])[1] || '';
   const cm = committeesOf(r);
-  const line = (label, html) => (html ? `<div class="cc-row"><div class="cc-l">${label}</div><div>${html}</div></div>` : '');
+  // Every line shows, with — when it isn't on file (Tom 2026-12-13: the complete contact, wherever the card opens).
+  const line = (label, html) => `<div class="cc-row"><div class="cc-l">${label}</div><div>${html || '<span class="hint">—</span>'}</div></div>`;
   const phone = (n) => n ? String(n).split('/').map((x) => x.trim()).filter(Boolean).map((x) => `<a href="${telHref(x)}">${escapeHtml(x)}</a>`).join(' / ') : '';
   box.hidden = false;
   box.innerHTML = `<div class="card contact-card" style="max-width:440px;width:100%;">
       <h2 style="margin-top:0;">${escapeHtml(displayName(r.Name))}</h2>
-      ${line('Mobile', phone(r.MobilePhone) + (r.MobilePhone ? ` <a class="hint" href="${telHref(r.MobilePhone).replace('tel:', 'sms:')}">text</a>` : ''))}
-      ${line('Home', phone(r.HomePhone))}
+      ${line('Home phone', phone(r.HomePhone))}
+      ${line('Mobile phone', phone(r.MobilePhone) + (r.MobilePhone ? ` <a class="hint" href="${telHref(r.MobilePhone).replace('tel:', 'sms:')}">text</a>` : ''))}
       ${line('Email', r.Email ? `<a href="mailto:${escapeHtml(r.Email)}">${escapeHtml(r.Email)}</a>` : '')}
       ${line('Address', addressLine(r) ? `${escapeHtml(r.Address || '')}${r.Address ? '<br>' : ''}${escapeHtml([r.City, [r.State, r.Zip].filter(Boolean).join(' ')].filter(Boolean).join(', '))}<br><a href="${mapsLink(r)}" target="_blank" rel="noopener">Open in Maps</a>` : '')}
       ${line('Emergency contact', escapeHtml(r.EmergencyContact || ''))}
@@ -1274,10 +1277,10 @@ function renderRosterList(el, nav) {
       <div class="roster-head">
         <div><h2 style="margin:0;">Heritage Legends Roster</h2>
           <div class="hint">${rosterData.length} active Legends · as of ${DOW_LONG[today.getUTCDay()]}, ${MON[today.getUTCMonth()]} ${today.getUTCDate()}, ${today.getUTCFullYear()}</div>
-          <div class="hint no-print">Click a name to see everything about that Legend in one place.</div></div>
-        <div class="row no-print"><input type="text" id="rosterSearch" placeholder="Search names or towns" value="${escapeHtml(rosterQuery)}" style="max-width:200px;"><button class="secondary" id="rosterPrint">🖨️ Print</button></div>
+          <div class="hint no-print">Click a name to see everything about that Legend in one place. <b>Excel</b> downloads the full roster (addresses, emergency contacts, email list and committees too).</div></div>
+        <div class="row no-print"><input type="text" id="rosterSearch" placeholder="Search names or towns" value="${escapeHtml(rosterQuery)}" style="max-width:200px;"><button class="secondary" id="rosterPrint">🖨️ Print</button><button class="secondary" id="rosterXlsx">📊 Excel</button></div>
       </div>
-      <div class="tbl-wrap roster-wrap"><table class="ad roster-tbl"><thead><tr><th>Name</th><th>Address</th><th>Email</th><th>Home</th><th>Mobile</th><th>Emergency contact</th><th>Emergency phone</th></tr></thead>
+      <div class="tbl-wrap roster-wrap"><table class="ad roster-tbl"><thead><tr><th>Name</th><th>Email</th><th>Home</th><th>Mobile</th></tr></thead>
         <tbody id="rosterRows"></tbody></table></div>
     </div>`;
   const draw = () => {
@@ -1285,12 +1288,10 @@ function renderRosterList(el, nav) {
     const rows = rosterData.map((r, i) => ({ r, i })).filter(({ r }) => !q || String(r.Name).toLowerCase().includes(q) || String(r.EmergencyContact).toLowerCase().includes(q) || addressLine(r).toLowerCase().includes(q));
     document.getElementById('rosterRows').innerHTML = rows.map(({ r, i }) => {
       const [last, first] = [String(r.Name).split(',')[0], String(r.Name).split(',').slice(1).join(',').trim()];
-      const ec = splitEmergency(r.EmergencyContact);
       return `<tr><td><a href="#" class="roster-name" data-contact="${i}"><b>${escapeHtml(last)}</b>${first ? ', ' + escapeHtml(first) : ''}</a></td>
-        <td>${escapeHtml(addressLine(r))}</td>
         <td>${r.Email ? `<a href="mailto:${escapeHtml(r.Email)}">${escapeHtml(r.Email)}</a>` : ''}</td>
-        <td>${escapeHtml(r.HomePhone)}</td><td>${escapeHtml(r.MobilePhone)}</td><td>${ec.names ? escapeHtml(ec.names) : '<span style="color:var(--muted);">—</span>'}</td><td>${escapeHtml(ec.phones)}</td></tr>`;
-    }).join('') || '<tr><td colspan="7" class="hint">No one matches.</td></tr>';
+        <td>${escapeHtml(r.HomePhone)}</td><td>${escapeHtml(r.MobilePhone)}</td></tr>`;
+    }).join('') || '<tr><td colspan="4" class="hint">No one matches.</td></tr>';
     document.querySelectorAll('[data-contact]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openContactCard(rosterData[Number(a.dataset.contact)]); });
   };
   draw();
@@ -1304,23 +1305,56 @@ function renderRosterList(el, nav) {
     window.addEventListener('afterprint', done);
     window.print();
   };
+  document.getElementById('rosterXlsx').onclick = downloadRosterExcel;
+}
+// Membership › Roster › Excel (Tom 2026-12-13): every active Legend with all contact details.
+async function downloadRosterExcel() {
+  const btn = document.getElementById('rosterXlsx');
+  try { await loadScriptOnce(EXCELJS_URL); } catch (er) { toast('Could not load the Excel maker — try again.'); return; }
+  if (btn) btn.disabled = true;
+  try {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Roster', { views: [{ state: 'frozen', ySplit: 1, xSplit: 1 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    ws.columns = [['Name', 26], ['Home phone', 15], ['Mobile phone', 15], ['Email', 32], ['Address', 30], ['City', 16], ['State', 7], ['Zip', 9], ['Emergency contact', 40], ['Email list', 14], ['Committees', 40]].map(([header, width]) => ({ header, width }));
+    const h = ws.getRow(1); h.font = { bold: true, color: { argb: 'FFFFFFFF' } }; h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E5B3A' } }; h.height = 20;
+    rosterData.forEach((r) => {
+      const grp = (PLAY_GROUPS.find(([v]) => v === r.PlayGroup) || [])[1] || '';
+      const row = ws.addRow([displayName(r.Name), r.HomePhone || '', r.MobilePhone || '', r.Email || '', r.Address || '', r.City || '', r.State || '', r.Zip || '', r.EmergencyContact || '', grp, committeesOf(r).join('\n')]);
+      row.alignment = { vertical: 'top', wrapText: true };
+    });
+    ws.autoFilter = { from: 'A1', to: 'K1' };
+    const buf = await wb.xlsx.writeBuffer();
+    const t = board && board.today ? board.today : new Date().toISOString().slice(0, 10);
+    downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Legends-Roster-${t}.xlsx`);
+  } finally { if (btn) btn.disabled = false; }
 }
 // Committees: one box per committee, in the order of the Committees tab. Full admins can edit the list here.
+// Each box opens and closes (Tom 2026-12-13); they start closed so every committee shows at once.
+const cmOpen = {};
+function committeeNameOpts(cur) {
+  const names = (rosterData || []).slice().sort((a, b) => String(a.Name).localeCompare(String(b.Name))).map((r) => displayName(r.Name)); // by last name
+  const opts = [['', '— pick a Legend —']].concat(names.map((n) => [n, n]));
+  if (cur && names.indexOf(cur) === -1) opts.splice(1, 0, [cur, cur + ' (not on the roster)']);
+  return opts;
+}
 function renderCommittees(el, nav) {
   const rows = board.committees || [];
   if (committeeEdit && amAdmin()) {
     const cols = [
       { f: 'Committee', label: 'Committee', ph: 'e.g. Steering Committee', w: '220px', list: 'cmNames' },
-      { f: 'Name', label: 'Name (First Last)', ph: 'e.g. Jay Davis', w: '200px' },
+      // Name is a dropdown of active Legends (Tom 2026-12-13), so only members can be put on a committee.
+      { f: 'Name', label: 'Name', w: '220px', rowOpts: (r) => committeeNameOpts(r.Name) },
       { f: 'Role', label: 'Role (optional)', ph: 'e.g. Chairman', w: '180px' },
     ];
-    el.innerHTML = `<div class="card">${nav}</div>` + listEditorHtml('cm', 'Edit committees', 'One row per person per committee, in the order shown. A committee shows with the same name on every row. Names are matched to the roster (First Last, or Last, First), so a click on them opens that Legend\'s contact. <b>Cancel</b> leaves the list as it was.', cols, committeeEdit) +
+    el.innerHTML = `<div class="card">${nav}</div>` + listEditorHtml('cm', 'Edit committees', 'One row per person per committee, in the order shown. A committee shows with the same name on every row. Pick each name from the list of Legends, so a click on it opens that Legend\'s contact. <b>Cancel</b> leaves the list as it was.', cols, committeeEdit) +
       `<datalist id="cmNames">${[...new Set(committeeEdit.map((r) => r.Committee).filter(Boolean))].map((c) => `<option value="${escapeHtml(c)}">`).join('')}</datalist>`;
     wireListEditor(el, 'cm', committeeEdit, 'legendsSaveCommittees', cols, () => renderRoster());
     const bar = el.querySelector('[data-le-save="cm"]');
     bar.insertAdjacentHTML('afterend', '<button class="link" id="cmCancel">Cancel</button>');
     document.getElementById('cmCancel').onclick = () => { committeeEdit = null; adminDirty = false; renderRoster(); };
     bar.onclick = async () => {
+      const blank = committeeEdit.findIndex((r) => !String(r.Name || '').trim() || !String(r.Committee || '').trim());
+      if (blank !== -1) { showStatus('cmStatus', false, `Row ${blank + 1}: pick a committee and a Legend (or Remove the row).`); return; }
       showStatus('cmStatus', true, 'Saving…');
       try {
         const res = await apiPost('legendsSaveCommittees', { rows: JSON.stringify(committeeEdit.map((r) => ({ Committee: r.Committee || '', Name: r.Name || '', Role: r.Role || '' }))) });
@@ -1335,16 +1369,30 @@ function renderCommittees(el, nav) {
   el.innerHTML = `<div class="card">${nav}
       <div class="ts-section-title-row" style="margin-top:0;"><h2 style="margin:0;">Committees</h2>
         <span class="row no-print">${amAdmin() ? '<button class="secondary" id="cmEdit">✎ Edit committees</button>' : ''}<button class="ts-print-btn" data-print>🖨️ Print</button></span></div>
-      <p class="hint no-print" style="margin:4px 0 0;">Who looks after what. Click a name to see that Legend's contact details.</p>
+      <p class="hint no-print" style="margin:4px 0 0;">Who looks after what. Click a committee to open or close it, and a name to see that Legend's contact details.</p>
+      ${groups.length ? `<div class="row no-print" style="margin-top:8px;"><button class="secondary" id="cmExpand">Expand all</button><button class="secondary" id="cmCollapse">Collapse all</button></div>` : ''}
     </div>
-    <div class="cm-grid">${groups.map((g) => `<div class="card cm-card"><h3 style="margin:0 0 6px;">${escapeHtml(g.name)}</h3>
+    <div class="cm-grid">${groups.map((g) => `<details class="card cm-card" data-cm="${escapeHtml(g.name)}" ${cmOpen[g.name] ? 'open' : ''}><summary><h3 style="margin:0;display:inline;">${escapeHtml(g.name)}</h3> <span class="hint">(${g.people.length})</span></summary><div style="margin-top:6px;">
       ${g.people.map((p) => { const r = rosterPersonByName(p.Name), i = r ? rosterData.indexOf(r) : -1;
         return `<div class="cm-person">${i !== -1 ? `<a href="#" class="roster-name" data-contact="${i}">${escapeHtml(p.Name)}</a>` : escapeHtml(p.Name)}${p.Role ? ` <span class="hint">· ${escapeHtml(p.Role)}</span>` : ''}</div>`; }).join('')}
-      </div>`).join('') || '<div class="card hint">No committees yet.</div>'}</div>`;
+      </div></details>`).join('') || '<div class="card hint">No committees yet.</div>'}</div>`;
   el.querySelectorAll('[data-contact]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openContactCard(rosterData[Number(a.dataset.contact)]); });
-  el.querySelectorAll('[data-print]').forEach((b) => b.onclick = () => window.print());
+  const cards = Array.from(el.querySelectorAll('details[data-cm]'));
+  cards.forEach((d) => d.addEventListener('toggle', () => { cmOpen[d.dataset.cm] = d.open; }));
+  const setAll = (open) => cards.forEach((d) => { d.open = open; cmOpen[d.dataset.cm] = open; });
+  if (document.getElementById('cmExpand')) { document.getElementById('cmExpand').onclick = () => setAll(true); document.getElementById('cmCollapse').onclick = () => setAll(false); }
+  el.querySelectorAll('[data-print]').forEach((b) => b.onclick = () => {
+    const was = cards.map((d) => d.open); cards.forEach((d) => { d.open = true; }); // print every committee in full
+    const back = () => { cards.forEach((d, k) => { d.open = was[k]; }); window.removeEventListener('afterprint', back); };
+    window.addEventListener('afterprint', back);
+    window.print();
+  });
   const ed = document.getElementById('cmEdit');
-  if (ed) ed.onclick = () => { committeeEdit = rows.map((r) => Object.assign({}, r)); renderRoster(); };
+  if (ed) ed.onclick = () => {
+    // A name typed the old way ("Dave (DC) Colt", "Colt, Dave") becomes the roster's name, so the dropdown shows it.
+    committeeEdit = rows.map((r) => { const o = Object.assign({}, r), m = rosterPersonByName(o.Name); if (m) o.Name = displayName(m.Name); return o; });
+    renderRoster();
+  };
 }
 
 // ====================== HANDICAPS ======================
@@ -1756,7 +1804,7 @@ function mySummaryHtml(items) {
       if (tF) {
         const tm = tournMine(tF), tst = tournState(tF), tl = tournSignups(tF);
         if (found) { mine.push(row(d.DateKey, found.l1, found.l2, toggleHtml(d, state, true))); return; }
-        if (tm) { mine.push(row(d.DateKey, `${TOURN_ICON} ${escapeHtml(tournShort(tF))} · ${escapeHtml(tournTimes(tF))}`, `${tm.standby ? `<b class="standby-txt">#${tm.n} on standby</b>` : '<b>Signed up</b>'}${detailText(tm.s) ? ` · ${escapeHtml(detailText(tm.s))}` : ''}`, toggleHtml(d, state, true))); return; }
+        if (tm) { mine.push(row(d.DateKey, `${TOURN_ICON} ${escapeHtml(tournShort(tF))} · ${escapeHtml(tournTimes(tF))}`, `${tm.standby ? `<b class="standby-txt">#${tm.n} on standby</b>` : '<b>Signed up</b>'}${detailText(tm.s) ? ` · ${escapeHtml(detailText(tm.s))}` : ''}${tm.s.Note ? ` · <i>“${escapeHtml(tm.s.Note)}”</i>` : ''}`, toggleHtml(d, state, true))); return; }
         if (state !== 'open' && tst !== 'open' && !(state === 'closed' && tst === 'closed')) {
           if (state === 'notyet') soon.push(`${escapeHtml(dateShort(d.DateKey))} <span class="hint">(opens ${escapeHtml(whenLabel(d.opensAt - clockSkew).replace(/^[A-Za-z]+, /, ''))})</span>`);
           return;
@@ -1788,7 +1836,7 @@ function mySummaryHtml(items) {
       const dd = t.who === 'fun' && (board.dates || []).find((x) => x.DateKey === t.DateKey && !x.closed);
       if (dd && dayTournObj(dd, 'fun') === t) return; // shown in that day's box (Tom 2026-11-27)
       const l1 = `${TOURN_ICON} ${escapeHtml(t.title)} · ${escapeHtml(tournTimes(t))}`;
-      if (m) mine.push(row(t.DateKey, l1, `${m.standby ? `<b class="standby-txt">#${m.n} on standby</b>` : '<b>Signed up</b>'}${detailText(m.s) ? ` · ${escapeHtml(detailText(m.s))}` : ''}`, tournToggleHtml(t, true)));
+      if (m) mine.push(row(t.DateKey, l1, `${m.standby ? `<b class="standby-txt">#${m.n} on standby</b>` : '<b>Signed up</b>'}${detailText(m.s) ? ` · ${escapeHtml(detailText(m.s))}` : ''}${m.s.Note ? ` · <i>“${escapeHtml(m.s.Note)}”</i>` : ''}`, tournToggleHtml(t, true)));
       else if (st === 'notyet' && t.opens <= addDays(board.today, SIGNUP_DAYS)) soon.push(`${TOURN_ICON} ${escapeHtml(t.title)} <span class="hint">(opens ${escapeHtml(dateShort(t.opens))})</span>`);
       else if (st === 'open' && tournMayJoin(t) && list.length < t.slots + t.standbySlots) canJoin.push(row(t.DateKey, l1, `${list.length < t.slots ? `${t.slots - list.length} of ${t.slots} places left` : 'standby only'} · closes ${escapeHtml(whenLabel(t.closesAt - clockSkew))}`, tournToggleHtml(t, true)));
     } else {
@@ -1957,8 +2005,12 @@ function myFunDefaults(group) {
   };
 }
 // Fun Group sign-up (Tom 2026-11-20): nothing is saved until the member has chosen tees,
-// holes and Walking/Riding. Resolves { tee, holes, riding } or null if cancelled.
-function funPick(key) {
+// holes and Walking/Riding. Resolves { tee, holes, riding, note } or null if cancelled.
+// (Tom 2026-12-13) The Nassau group signs up the same way, with just Tees and a Comment.
+// With cur (a sign-up of mine), the same box changes it: it starts filled in and says Save changes.
+function funPick(key, group, cur) {
+  group = group || 'fun';
+  const isFun = group === 'fun';
   return new Promise((resolve) => {
     let box = document.getElementById('funPickBox');
     if (!box) {
@@ -1968,26 +2020,29 @@ function funPick(key) {
       document.body.appendChild(box);
     }
     const tees = TEE_LIST();
-    const df = myFunDefaults('fun');
-    const hadLast = (board.signups || []).some((x) => x.Group === 'fun' && String(x.PlayerID) === myId() && x.Tee);
-    const lastTxt = hadLast ? `Last time: ${df.tee} · ${FUN_HOLES[df.holes] || '18'} · ${df.riding ? 'Riding' : 'Walking'}` : '';
+    const df = myFunDefaults(group);
+    const hadLast = !cur && (board.signups || []).some((x) => x.Group === group && String(x.PlayerID) === myId() && x.Tee);
+    const lastTxt = hadLast ? (isFun ? `Last time: ${df.tee} · ${FUN_HOLES[df.holes] || '18'} · ${df.riding ? 'Riding' : 'Walking'}` : `Last time: ${df.tee}`) : '';
+    const vTee = cur ? cur.Tee || '' : '', vHoles = cur ? cur.Holes || '18' : '', vRide = cur ? (cur.Riding === 'TRUE' ? 'riding' : 'walking') : '';
+    const sel = (v, x) => (v === x ? 'selected' : '');
     box.hidden = false;
     box.innerHTML = `<div class="card" style="max-width:420px;width:100%;">
-        <h2 style="margin-top:0;">Fun Group · ${escapeHtml(dateShort(key))}</h2>
-        <p class="hint">Choose all three, then click <b>Sign up</b>. Nothing is saved until then.${lastTxt ? `<br>${escapeHtml(lastTxt)}` : ''}</p>
-        <label style="display:block;">Tees</label><select id="fpTee"><option value="">Choose tees…</option>${tees.map((t) => `<option>${escapeHtml(t)}</option>`).join('')}</select>
-        <label style="display:block;margin-top:8px;">Holes</label><select id="fpHoles"><option value="">Choose holes…</option>${HOLES_PILLS.map(([v, l]) => `<option value="${v}">${escapeHtml(l)}</option>`).join('')}</select>
-        <label style="display:block;margin-top:8px;">Walking or riding</label><select id="fpRide"><option value="">Choose…</option><option value="walking">Walking</option><option value="riding">Riding</option></select>
-        <label style="display:block;margin-top:8px;">Comment <span class="hint">(optional)</span></label><input type="text" id="fpNote" maxlength="120" placeholder="e.g. 1st tee time please">
-        <div class="row" style="margin-top:12px;"><button class="primary" id="fpGo" disabled>Sign up</button><button class="link" id="fpCancel">Cancel</button></div>
+        <h2 style="margin-top:0;">${isFun ? 'Fun Group' : 'Nassau Group'} · ${escapeHtml(dateShort(key))}</h2>
+        <p class="hint">${cur ? 'Change what you like, then click <b>Save changes</b>.' : `Choose ${isFun ? 'all three' : 'your tees'}, then click <b>Sign up</b>. Nothing is saved until then.`}${lastTxt ? `<br>${escapeHtml(lastTxt)}` : ''}</p>
+        <label style="display:block;">Tees</label><select id="fpTee"><option value="">Choose tees…</option>${tees.map((t) => `<option ${sel(vTee, t)}>${escapeHtml(t)}</option>`).join('')}</select>
+        ${isFun ? `<label style="display:block;margin-top:8px;">Holes</label><select id="fpHoles"><option value="">Choose holes…</option>${HOLES_PILLS.map(([v, l]) => `<option value="${v}" ${sel(vHoles, v)}>${escapeHtml(l)}</option>`).join('')}</select>
+        <label style="display:block;margin-top:8px;">Walking or riding</label><select id="fpRide"><option value="">Choose…</option><option value="walking" ${sel(vRide, 'walking')}>Walking</option><option value="riding" ${sel(vRide, 'riding')}>Riding</option></select>` : ''}
+        <label style="display:block;margin-top:8px;">Comment <span class="hint">(optional)</span></label><input type="text" id="fpNote" maxlength="120" placeholder="e.g. 1st tee time please" value="${escapeHtml(cur ? cur.Note || '' : '')}">
+        <div class="row" style="margin-top:12px;"><button class="primary" id="fpGo" disabled>${cur ? 'Save changes' : 'Sign up'}</button><button class="link" id="fpCancel">Cancel</button></div>
       </div>`;
     const t = document.getElementById('fpTee'), h = document.getElementById('fpHoles'), r = document.getElementById('fpRide'), go = document.getElementById('fpGo');
-    const check = () => { go.disabled = !(t.value && h.value && r.value); };
-    [t, h, r].forEach((x) => x.onchange = check);
+    const check = () => { go.disabled = !(t.value && (!isFun || (h.value && r.value))); };
+    [t, h, r].filter(Boolean).forEach((x) => x.onchange = check);
+    check();
     const done = (v) => { box.hidden = true; box.innerHTML = ''; resolve(v); };
     document.getElementById('fpCancel').onclick = () => done(null);
     box.onclick = (e) => { if (e.target === box) done(null); };
-    go.onclick = () => { if (!go.disabled) done({ tee: t.value, holes: h.value, riding: r.value === 'riding', note: document.getElementById('fpNote').value.trim() }); };
+    go.onclick = () => { if (!go.disabled) done(isFun ? { tee: t.value, holes: h.value, riding: r.value === 'riding', note: document.getElementById('fpNote').value.trim() } : { tee: t.value, note: document.getElementById('fpNote').value.trim() }); };
   });
 }
 // (Tom 2026-12-12) "✎ Add a comment" in the sign-up dropdown: a small box for the comment
@@ -2135,7 +2190,7 @@ function toggleHtml(d, state, compact) {
       ${alsoOpt}
       ${state === 'open' && !full(other) && !second && !dayTourn(d, other) ? `<option value="${other}">Switch to ${label(other)}</option>` : ''}
       ${second ? `<option value="drop:${escapeHtml(second.SignupID)}">Leave the ${label(second.Group)} standby list</option>` : ''}
-      ${state !== 'closed' ? `<option value="note:${escapeHtml(mine.SignupID)}">${mine.Note ? '✎ Change my comment' : '✎ Add a comment (e.g. 1st tee time please)'}</option>` : ''}
+      ${state === 'open' ? `<option value="edit:${escapeHtml(mine.SignupID)}">✎ Change my ${mine.Group === 'fun' ? 'tees, holes, riding or comment' : 'tees or comment'}</option>` : ''}
       <option value="out">${state === 'closed' ? 'Remove me (late)' : 'Remove me'}${second ? ` from ${label(mine.Group)}` : ''}</option>
     </select>${extra}</div>`;
 }
@@ -2168,7 +2223,6 @@ function schedDayCardHtml(d) {
       </div>
       <div class="ts-players ${open ? 'open' : ''}">
         ${open ? `${d.closed ? '' : `<div class="grp-cols">${groupChipsHtml(d, 'fun')}${groupChipsHtml(d, 'nassau')}</div>`}
-          ${mine && state !== 'closed' ? myNoteEditorHtml(key, mine) : ''}
           ` : ''}
       </div>
     </div>`;
@@ -2314,7 +2368,7 @@ function tournToggleHtml(t, compact, named) {
     const extra = !compact && st === 'open' ? `<div class="ts-holes-group"><select class="ts-tee-select" data-tee-set="${escapeHtml(m.s.SignupID)}">${m.s.Tee ? '' : '<option value="" selected>Tees…</option>'}${tees.map((x) => `<option ${x === m.s.Tee ? 'selected' : ''}>${escapeHtml(x)}</option>`).join('')}</select>
         <select class="ts-tee-select" data-ride-set="${escapeHtml(m.s.SignupID)}"><option value="walking" ${m.s.Riding === 'TRUE' ? '' : 'selected'}>Walking</option><option value="riding" ${m.s.Riding === 'TRUE' ? 'selected' : ''}>Riding</option></select></div>` : '';
     return `<div class="ts-toggle-wrap"><select class="ts-signup-select in ${m.standby ? 'standby' : ''}" data-tourn-select="${escapeHtml(t.TournID)}" data-mine="${escapeHtml(m.s.SignupID)}">
-        <option value="in" selected>${m.standby ? `Standby #${m.n}` : 'Signed up'}${named ? ` · ${escapeHtml(tournShort(t))}` : ''} ✓</option><option value="out">${st === 'closed' ? 'Remove me (late)' : 'Remove me'}</option></select>${extra}</div>`;
+        <option value="in" selected>${m.standby ? `Standby #${m.n}` : 'Signed up'}${named ? ` · ${escapeHtml(tournShort(t))}` : ''} ✓</option>${st === 'open' ? `<option value="note">${m.s.Note ? '✎ Change my comment' : '✎ Add a comment'}</option>` : ''}<option value="out">${st === 'closed' ? 'Remove me (late)' : 'Remove me'}</option></select>${extra}</div>`;
   }
   if (st === 'notyet') { const o = keyDate(t.opens); return `<span class="ts-closed-toggle-label">Opens ${MON[o.getUTCMonth()]} ${o.getUTCDate()}</span>`; }
   if (st === 'closed') return '<span class="ts-closed-toggle-label">Closed</span>';
@@ -2351,7 +2405,6 @@ function schedTournCardHtml(t, withDuty) {
         ${inL.map((s, i) => chipHtml(s, i + 1)).join('') || '<span class="ts-empty">No one signed up yet</span>'}
         ${sb.length ? `<div class="ts-chip-group-label standby">Standby (${sb.length} of ${t.standbySlots})</div>${sb.map((s, i) => chipHtml(s, i + 1)).join('')}` : ''}
         ${tournPairsHtml(t)}
-        ${m && st !== 'closed' ? myNoteEditorHtml(key, m.s) : ''}
         ${amAdmin() ? adminRmBarHtml(t.DateKey, t.group) + adminAddHtml(t.DateKey, t.group) : ''}` : ''}
       </div>
     </div>`;
@@ -2373,6 +2426,7 @@ function tournPick(t) {
         <p class="hint">${escapeHtml(tournWhoText(t))} · 18 holes · ${escapeHtml(tournTimes(t))}. Choose your tees and walking or riding, then click <b>Sign up</b>.</p>
         <label style="display:block;">Tees (${escapeHtml(tees.join(' or '))})</label><select id="tpTee"><option value="">Choose tees…</option>${tees.map((x) => `<option>${escapeHtml(x)}</option>`).join('')}</select>
         <label style="display:block;margin-top:8px;">Walking or riding</label><select id="tpRide"><option value="">Choose…</option><option value="walking">Walking</option><option value="riding">Riding</option></select>
+        <label style="display:block;margin-top:8px;">Comment <span class="hint">(optional)</span></label><input type="text" id="tpNote" maxlength="120" placeholder="e.g. 1st tee time please">
         <div class="row" style="margin-top:12px;"><button class="primary" id="tpGo" disabled>Sign up</button><button class="link" id="tpCancel">Cancel</button></div>
       </div>`;
     const tee = document.getElementById('tpTee'), ride = document.getElementById('tpRide'), go = document.getElementById('tpGo');
@@ -2381,12 +2435,21 @@ function tournPick(t) {
     const done = (v) => { box.hidden = true; box.innerHTML = ''; resolve(v); };
     document.getElementById('tpCancel').onclick = () => done(null);
     box.onclick = (e) => { if (e.target === box) done(null); };
-    go.onclick = () => { if (!go.disabled) done({ tee: tee.value, riding: ride.value === 'riding' }); };
+    go.onclick = () => { if (!go.disabled) done({ tee: tee.value, riding: ride.value === 'riding', note: document.getElementById('tpNote').value.trim() }); };
   });
 }
 async function onTournSelect(sel) {
   const t = tournById(sel.dataset.tournSelect), v = sel.value, mineId = sel.dataset.mine;
   if (!t) return;
+  if (mineId && v === 'note') {
+    const s = (board.signups || []).find((x) => x.SignupID === mineId);
+    renderCurrent();
+    if (!s) return;
+    const note = await notePick(s, `Comment · ${t.title} · ${dateShort(t.DateKey)}`);
+    if (note === null || note === String(s.Note || '')) return;
+    await act('legendsUpdate', { signupId: s.SignupID, note }, note ? 'Comment saved.' : 'Comment taken off.');
+    return;
+  }
   if (mineId && v === 'out') {
     const before = (board.signups || []).length;
     await leaveSignup(mineId, tournState(t) === 'closed', false);
@@ -2397,9 +2460,9 @@ async function onTournSelect(sel) {
     if (busy) { renderCurrent(); return; }
     const pick = await tournPick(t);
     if (!pick) { renderCurrent(); return; }
-    const body = { signupId: newId('s'), dateKey: t.DateKey, group: t.group, tee: pick.tee, riding: pick.riding, note: '' };
+    const body = { signupId: newId('s'), dateKey: t.DateKey, group: t.group, tee: pick.tee, riding: pick.riding, note: pick.note || '' };
     board.signups = (board.signups || []).concat([{ SignupID: body.signupId, DateKey: t.DateKey, Group: t.group, PlayerID: myId(), Name: session.member.Name,
-      Tee: pick.tee, Holes: '', Riding: pick.riding ? 'TRUE' : '', Note: '', SignedUpAt: Date.now(), pending: true }]);
+      Tee: pick.tee, Holes: '', Riding: pick.riding ? 'TRUE' : '', Note: body.note, SignedUpAt: Date.now(), pending: true }]);
     renderCurrent();
     const ok = await act('legendsJoin', body, `Signed up for the ${t.title}.`);
     if (!ok) { board.signups = (board.signups || []).filter((s) => s.SignupID !== body.signupId); renderCurrent(); }
@@ -2523,6 +2586,23 @@ async function onSignupSelect(sel) {
     await act('legendsUpdate', { signupId: s.SignupID, note }, note ? 'Comment saved.' : 'Comment taken off.');
     return;
   }
+  if (v.indexOf('edit:') === 0) { // ✎ Change my details: the sign-up box again, filled in (Tom 2026-12-13)
+    const s = (board.signups || []).find((x) => x.SignupID === v.slice(5));
+    restore();
+    if (!s) return;
+    const pick = await funPick(key, s.Group, s);
+    if (!pick) return;
+    const upd = { signupId: s.SignupID };
+    if (pick.tee !== (s.Tee || '')) upd.tee = pick.tee;
+    if (pick.note !== String(s.Note || '')) upd.note = pick.note;
+    if (s.Group === 'fun') {
+      if (pick.holes !== (s.Holes || '18')) upd.holes = pick.holes;
+      if (pick.riding !== (s.Riding === 'TRUE')) upd.riding = pick.riding;
+    }
+    if (Object.keys(upd).length === 1) return; // nothing changed
+    await act('legendsUpdate', upd, 'Saved.');
+    return;
+  }
   if (v.indexOf('drop:') === 0) {
     const before = (board.signups || []).length;
     await leaveSignup(v.slice(5), dayState(d) === 'closed', false);
@@ -2543,14 +2623,16 @@ async function onSignupSelect(sel) {
       if (!pick) { restore(); return; }
       body.tee = pick.tee; body.holes = pick.holes; body.riding = pick.riding; body.note = pick.note || '';
     } else {
-      body.tee = myFunDefaults(g).tee;
+      const pick = await funPick(key, g); // Nassau: tees and a comment (Tom 2026-12-13)
+      if (!pick) { restore(); return; }
+      body.tee = pick.tee; body.note = pick.note || '';
     }
     // Show it on the list right away (marked pending) while the server saves it.
     const pending = { SignupID: body.signupId, DateKey: key, Group: g, PlayerID: myId(), Name: session.member.Name,
       Tee: body.tee || '', Holes: body.holes || '', Riding: body.riding ? 'TRUE' : '', Note: body.note || '', SignedUpAt: Date.now(), pending: true };
     board.signups = (board.signups || []).concat([pending]);
     restore();
-    const ok = await act('legendsJoin', body, g === 'fun' ? 'Signed up for the Fun group.' : 'Signed up for the Nassau group — check your tees. To add a comment (like "1st tee time please"), pick ✎ Add a comment in the same list.');
+    const ok = await act('legendsJoin', body, g === 'fun' ? 'Signed up for the Fun group.' : 'Signed up for the Nassau group.');
     if (!ok) { board.signups = (board.signups || []).filter((s) => s.SignupID !== body.signupId); restore(); }
     return;
   }
@@ -7232,12 +7314,12 @@ async function emGroupCheck(btn) {
       ${g.notInRoster.length ? `<br><b>In the group but not an active Legend (${g.notInRoster.length}):</b> ${list(g.notInRoster)}` : ''}</p>`).join('');
   } catch (err) { box.innerHTML = `<p class="status error">${escapeHtml(String(err.message || err))}</p>`; }
 }
-async function emPreview(el, type, key) {
+async function emPreview(el, type, key, settingsEl, noScroll) {
   const box = el.querySelector(`[data-em-preview="${type}"]`);
   if (!key) { box.innerHTML = '<p class="status error">Choose a date.</p>'; return; }
   box.innerHTML = '<p class="hint">Loading preview…</p>';
   try {
-    const res = await apiPost('legendsReminderPreview', { type, dateKey: key, settings: JSON.stringify(emCollect(el)) });
+    const res = await apiPost('legendsReminderPreview', { type, dateKey: key, settings: JSON.stringify(emCollect(settingsEl || el)) });
     if (!res.success) { if (!handleAdminRejected(res.error)) box.innerHTML = `<p class="status error">${escapeHtml(cleanError(res.error))}</p>`; return; }
     const m = res.data, d = escapeHtml(dateShort(key)), plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
     if (m.closed) { box.innerHTML = `<p class="hint">No Legends tee times on ${d} (${escapeHtml(m.closed)}) — this email doesn't go out for that day.</p>`; return; }
@@ -7248,8 +7330,57 @@ async function emPreview(el, type, key) {
       : m.emails > 1 ? '<br>Sent in parts (at most 50 addresses on each email) — showing the first one.' : '';
     box.innerHTML = `<div class="preview-box"><div class="hint"><b>${plural(m.total, 'recipient')}</b> in ${plural(m.emails, 'email')} for ${d}. Ticked: ${who}.${parts}
       <br><b>To:</b> ${escapeHtml(s.to)}${s.cc ? `<br><b>Cc:</b> ${escapeHtml(s.cc)}` : ''}${s.bccCount ? `<br><b>Bcc:</b> ${s.bccCount} address${s.bccCount === 1 ? '' : 'es'}` : ''}<br><b>Subject:</b> ${escapeHtml(s.subject)}</div><hr>${s.html}</div>`;
-    if (box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!noScroll && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { box.innerHTML = '<p class="status error">Could not reach the server — try again.</p>'; }
+}
+// "Preview all emails" (Tom 2026-12-13): every email SUN sends, one under the other, each for its
+// next date (the date can be changed). Uses the wording on the page, even before Save.
+function emAllPreviewHtml() {
+  const st = board.settings;
+  const onOff = (on) => `<span class="em-state ${on ? 'on' : 'off'}" style="cursor:default;">${on ? 'On' : 'Off'}</span>`;
+  const t0 = tournUpcoming()[0];
+  return `<div class="hint" style="margin:6px 0 10px;">Each email is shown for its next date, with the wording on this page (even before you click Save). Change a date and click <b>Preview</b> to see another day. Nothing is sent.</div>
+    ${EMAIL_TYPES.map((t) => `<div class="em-all-item"><h3 style="margin:14px 0 4px;">${escapeHtml(t.title)} ${onOff(emIsOn(t))}</h3>
+      <div class="row"><span class="hint">Preview for</span><input type="date" data-all-date="${t.type}" value="${emNextKey(t.type)}" style="width:auto;"><button class="secondary" data-all-preview="${t.type}">Preview</button></div>
+      <div data-em-preview="${t.type}"><p class="hint">Waiting…</p></div></div>`).join('')}
+    <div class="em-all-item"><h3 style="margin:14px 0 4px;">Moved up from standby ${onOff(String(st.StandbyEmailOn).toUpperCase() === 'TRUE')}</h3><div data-all-standby></div></div>
+    <div class="em-all-item"><h3 style="margin:14px 0 4px;">Too few Nassau players: “you are on your own” ${onOff(String(st.NassauSmallEmailOn).toUpperCase() === 'TRUE')}</h3><div data-all-nassausmall></div></div>
+    <div class="em-all-item"><h3 style="margin:14px 0 4px;">Tournament pairings email ${onOff(st.TournEmailOn === 'TRUE')}</h3><div data-all-tourn>${t0 ? '<p class="hint">Waiting…</p>' : '<p class="hint">No tournament coming up, so there is nothing to preview.</p>'}</div></div>
+    <div class="em-all-item"><h3 style="margin:14px 0 4px;">Emails with fixed wording (no preview)</h3>
+      <ul class="hint" style="margin:4px 0;">${EM_SIMPLE.map(([key, , title]) => `<li>${escapeHtml(title)} — ${String(st[key]).toUpperCase() === 'TRUE' ? 'On' : 'Off'}</li>`).join('')}</ul></div>`;
+}
+async function emPreviewAll(page) {
+  const box = page.querySelector('#emAllBox');
+  box.hidden = false;
+  box.querySelector('[data-em-all-body]').innerHTML = emAllPreviewHtml();
+  const body = box.querySelector('[data-em-all-body]');
+  body.querySelectorAll('[data-all-preview]').forEach((b) => b.onclick = () => emPreview(b.closest('.em-all-item'), b.dataset.allPreview, body.querySelector(`[data-all-date="${b.dataset.allPreview}"]`).value, page, true));
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Standby: the same preview as its own panel, built here from the page's wording.
+  const sbTarget = body.querySelector('[data-all-standby]');
+  const sbBox = page.querySelector('[data-sb-preview-box]');
+  if (sbBox) { emStandbyPreview(page); sbTarget.innerHTML = sbBox.innerHTML; sbBox.innerHTML = ''; }
+  // Too few Nassau players: sample with 6 players on the next Nassau day.
+  const v = (k) => { const i = page.querySelector(`[data-emset="${k}"]`); return i ? i.value : (board.settings[k] || ''); };
+  const nk = emNextKey('nassautomorrow'), nd = keyDate(nk);
+  const longDate = `${DOW_LONG[nd.getUTCDay()]}, ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][nd.getUTCMonth()]} ${nd.getUTCDate()}, ${nd.getUTCFullYear()}`;
+  const fillN = (t) => String(t).replace(/\{date\}/g, longDate).replace(/\{count\}/g, '6');
+  body.querySelector('[data-all-nassausmall]').innerHTML = `<div class="preview-box"><div class="hint"><b>To:</b> the Nassau players signed up (example: 6 players)<br><b>Subject:</b> ${escapeHtml(fillN(v('NassauSmallSubject')))}</div><hr><div style="white-space:pre-wrap;">${escapeHtml(fillN(v('NassauSmallText')))}</div><p><b>Signed up for the Nassau group:</b> <i>(their names)</i></p><p>Legends SignUp NOW</p></div>`;
+  // The emails from the server, one at a time so Apps Script isn't swamped.
+  for (const t of EMAIL_TYPES) {
+    const item = body.querySelector(`[data-all-preview="${t.type}"]`);
+    if (!item || box.hidden) return;
+    await emPreview(item.closest('.em-all-item'), t.type, body.querySelector(`[data-all-date="${t.type}"]`).value, page, true);
+  }
+  const t0 = tournUpcoming()[0], tb = body.querySelector('[data-all-tourn]');
+  if (t0 && tb) {
+    try {
+      const res = await apiPost('legendsTournEmailPreview', { id: t0.TournID, settings: JSON.stringify(document.getElementById('tmOn') ? tournMailValues() : {}) });
+      if (!res.success) { tb.innerHTML = `<p class="status error">${escapeHtml(cleanError(res.error))}</p>`; return; }
+      const m = res.data;
+      tb.innerHTML = `<p class="hint">${escapeHtml(t0.title)}, ${escapeHtml(dateShort(t0.DateKey))}</p><div class="preview-box"><div class="hint"><b>${m.total} recipient${m.total === 1 ? '' : 's'}</b><br><b>To:</b> ${escapeHtml(m.to || '(nobody)')}${m.cc ? `<br><b>Cc:</b> ${escapeHtml(m.cc)}` : ''}<br><b>Subject:</b> ${escapeHtml(m.subject)}</div><hr>${m.html}</div>`;
+    } catch (er) { tb.innerHTML = '<p class="status error">Could not reach the server — try again.</p>'; }
+  }
 }
 // Expected recipients for each of the next 14 days, from today's sign-ups and settings.
 function emForecastHtml(typeTitle) {
@@ -7270,7 +7401,9 @@ function renderEmailsAdmin(el) {
   el.innerHTML = `
     <div class="card"><h2>Emails</h2>
       <p class="hint">The app sends these from the Legends email (${escapeHtml(st.AdminEmail)}). Click one to see what it says, when it goes and who gets it. Try changes with <b>Preview</b>, then <b>Save</b>. ${dirtyNote}</p>
+      <div class="row"><button class="secondary" id="emPreviewAllBtn">👁 Preview all emails</button><span class="hint">Shows every email, one under the other. Nothing is sent.</span></div>
     </div>
+    <div class="card" id="emAllBox" hidden><div class="ts-section-title-row" style="margin-top:0;"><h2 style="margin:0;">All emails: preview</h2><button class="link" id="emAllClose">Close previews</button></div><div data-em-all-body></div></div>
     ${emTrialHtml()}
     ${EMAIL_TYPES.map(emPanelHtml).join('')}
     ${emStandbyHtml()}
@@ -7317,6 +7450,8 @@ function renderEmailsAdmin(el) {
   });
   el.querySelectorAll('[data-em-save]').forEach((b) => b.onclick = () => adminSave('legendsSaveAppSettings', { settings: JSON.stringify(emCollect(el)) }, 'emStatus-' + b.dataset.emSave));
   const sbp = el.querySelector('[data-sb-preview]'); if (sbp) sbp.onclick = () => emStandbyPreview(el);
+  document.getElementById('emPreviewAllBtn').onclick = () => emPreviewAll(el);
+  document.getElementById('emAllClose').onclick = () => { const b = document.getElementById('emAllBox'); b.hidden = true; b.querySelector('[data-em-all-body]').innerHTML = ''; };
   renderTournMailCard(); // the tournament pairings email, also on Setup › Tournaments (Tom 2026-11-24)
   el.querySelectorAll('[data-rem-preview]').forEach((b) => b.onclick = () => emPreview(el, b.dataset.remPreview, el.querySelector(`[data-rem-date="${b.dataset.remPreview}"]`).value));
   el.querySelectorAll('[data-rem-date]').forEach((i) => i.addEventListener('change', () => {
